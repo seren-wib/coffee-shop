@@ -29,10 +29,10 @@ function ordered(readme) {
   }
   return files;
 }
-// Remove only file-list tables: a table block whose rows link files in the first cell. Other tables stay.
-function dropFileTables(md) {
-  return md.replace(/(?:^\|.*\|[ \t]*(?:\n|$))+/gm, block =>
-    /^\|\s*\[[^\]]*\]\([^)]+\)/m.test(block) ? '' : block);
+// README text goes in whole. Relative links would break in Docs, so only their text stays.
+// Escaping `<` keeps placeholder names such as <release>.md from being read as HTML tags.
+function unlink(md) {
+  return md.replace(/(?<!!)\[([^\]]*)\]\((?!https?:|mailto:)(?:<[^>)]*>|[^)\s])+\)/g, (all, text) => text.replace(/</g, '&lt;'));
 }
 // Google Docs ignores % widths and max-width on imported images; only px works.
 // Page body is 624px wide and 864px tall (Letter/A4 with 1in margins); shrink to fit both, keeping the ratio.
@@ -43,7 +43,7 @@ function pngSize(buf) {
   return { w: buf.readUInt32BE(16), h: buf.readUInt32BE(20) };
 }
 const esc = t => t.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
-// A sub-folder README contributes its own text (heading and table removed) and then its files.
+// A sub-folder README contributes its whole text and then its files.
 function withIndex(readme) {
   if (!fs.existsSync(readme)) return [];
   return [readme, ...ordered(readme)];
@@ -51,8 +51,7 @@ function withIndex(readme) {
 
 function clean(md, file) {
   let s = md.replace(/<!--[\s\S]*?-->\n?/g, '');
-  // Drop the file table of a sub-folder README; the files follow anyway.
-  if (path.basename(file) === 'README.md') s = dropFileTables(s);
+  if (path.basename(file) === 'README.md') s = unlink(s);
   // Inline local images so Docs does not need a public URL.
   s = s.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (all, alt, src) => {
     if (/^https?:|^data:/.test(src)) return all;
@@ -77,7 +76,7 @@ for (const doc of DOCS) {
   const readme = path.join(specs, doc, 'README.md');
   if (!fs.existsSync(readme)) continue;
   const head = fs.readFileSync(readme, 'utf8').replace(/<!--[\s\S]*?-->\n?/g, '');
-  const headText = dropFileTables(head).trim();
+  const headText = unlink(head).trim();
   const parts = ordered(readme).map(f => clean(fs.readFileSync(f, 'utf8'), f));
   const stamp = `> 이 문서는 레포 \`docs/specs/${doc}/\`의 커밋 \`${sha}\`에서 만들어졌다. 고칠 때는 레포를 고친다.`;
   const md = [headText, stamp, ...parts].join('\n\n') + '\n';
