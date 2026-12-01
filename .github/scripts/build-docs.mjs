@@ -1,4 +1,4 @@
-// Builds one HTML file per stage document from docs/specs/<doc>/ for upload to Google Docs.
+// Builds one HTML file per stage document from docs/specs/<doc>/, plus home.html from docs/specs/README.md, for upload to Google Docs.
 // Usage: node build-docs.mjs [specsDir=docs/specs] [outDir=dist/docs]
 // Order comes from each folder's README.md file table; sub-folders are followed through their own README.md.
 // Mermaid blocks must already be rendered to images (mmdc) before this runs; local images are inlined as data URIs.
@@ -72,15 +72,25 @@ function clean(md, file) {
 }
 
 fs.mkdirSync(out, { recursive: true });
+function write(name, md) {
+  fs.writeFileSync(path.join(out, `${name}.md`), md);
+  fs.writeFileSync(path.join(out, `${name}.html`), `<html><head><meta charset="utf-8"></head><body>${marked.parse(md)}</body></html>\n`);
+}
+const stampOf = source => `> 이 문서는 레포 \`${source}\`의 커밋 \`${sha}\`에서 만들어졌다. 고칠 때는 레포를 고친다.`;
+
+const home = path.join(specs, 'README.md');
+if (fs.existsSync(home)) {
+  write('home', [stampOf('docs/specs/README.md'), clean(fs.readFileSync(home, 'utf8'), home)].join('\n\n') + '\n');
+  console.log('home: 1 file');
+}
+
 for (const doc of DOCS) {
   const readme = path.join(specs, doc, 'README.md');
   if (!fs.existsSync(readme)) continue;
   const head = fs.readFileSync(readme, 'utf8').replace(/<!--[\s\S]*?-->\n?/g, '');
   const headText = unlink(head).trim();
   const parts = ordered(readme).map(f => clean(fs.readFileSync(f, 'utf8'), f));
-  const stamp = `> 이 문서는 레포 \`docs/specs/${doc}/\`의 커밋 \`${sha}\`에서 만들어졌다. 고칠 때는 레포를 고친다.`;
-  const md = [headText, stamp, ...parts].join('\n\n') + '\n';
-  fs.writeFileSync(path.join(out, `${doc}.md`), md);
-  fs.writeFileSync(path.join(out, `${doc}.html`), `<html><head><meta charset="utf-8"></head><body>${marked.parse(md)}</body></html>\n`);
+  const md = [headText, stampOf(`docs/specs/${doc}/`), ...parts].join('\n\n') + '\n';
+  write(doc, md);
   console.log(`${doc}: ${parts.length} files`);
 }
