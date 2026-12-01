@@ -10,7 +10,7 @@
 
 - Keep branches short-lived. Merge within 2 days.
 - Never push directly to `main`.
-- `main` must always run locally and pass CI, because a passing `main` can deploy itself.
+- `main` must always run locally and pass CI, because releases are tagged from it.
 
 ## Issues
 
@@ -69,10 +69,11 @@ docs: add tech stack doc
   `main`. Job `backend` runs `black --check`, a missing-migration check and the Django tests
   (the concurrency test on a file database). Job `frontend` runs `prettier --check`,
   `npm run lint`, `npm test` and `npm run build`.
-- `deploy` ([deploy.yml](.github/workflows/deploy.yml)): after `ci` passes on a push to `main`,
-  it tags that commit `release-YYYYMMDD-N` and runs `deploy/deploy.sh` on the production
-  server. It runs only while the repository variable `DEPLOY_ENABLED` is `true`; set it to
-  anything else to pause deploys, for example during a demo. Details: `docs/specs/sip/`.
+- `deploy` ([deploy.yml](.github/workflows/deploy.yml)): written but disabled; releases are
+  deployed manually by tag. The operator tags a commit on `main` that passed `ci` as
+  `release-YYYYMMDD-N`, pushes the tag and runs `deploy/deploy.sh <tag>` on the production
+  server. If enabled (repository variable `DEPLOY_ENABLED` set to `true`), the workflow
+  would do this after `ci` passes on a push to `main`. Details: `docs/specs/sip/`.
 - `docs-sync` ([docs-sync.yml](.github/workflows/docs-sync.yml)): on a push to `main` that
   touches `docs/specs/`, `docs/images/` or `.github/google-docs.json`, see Documentation.
 
@@ -87,7 +88,7 @@ and pull requests, like code.
   section: `spmp/` (project plan), `srs/` (requirements), `sdd/` (design), `stp/` (test plan),
   `sip/` (installation plan), `smp/` (maintenance plan). Start from `docs/specs/README.md`.
 - Which change goes where: a requirement goes to `srs/`, a design or technical choice to `sdd/`
-  (its reason to `sdd/12-rationale.md`), a requirement-level policy to `srs/7-decisions.md`,
+  (its reason to a new ADR in `sdd/12-ADR/`), a requirement-level policy to `srs/7-ADR/`,
   scope and schedule to `spmp/`.
 - Requirements carry IDs (`DR-n`, `FR-n`, `NFR-n`, `UC-n`). One FR holds one function and one
   NFR one measurable condition. IDs are never renumbered or reused once merged; a dropped one

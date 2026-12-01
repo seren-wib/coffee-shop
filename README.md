@@ -19,7 +19,7 @@
 ## Updates
 
 - [2026/11/28] **Design document reorganised.** Class and module spec added and placed right after the component design (section 5); every screen part gets an ID shown on its wireframe. [#129](https://github.com/seren-wib/coffee-shop/pull/129), [#132](https://github.com/seren-wib/coffee-shop/pull/132)
-- [2026/11/27] **First production deploy** (`release-20261127-1`) and automatic deploys after CI passes on `main`. [#127](https://github.com/seren-wib/coffee-shop/pull/127)
+- [2026/11/27] **First production deploy** (`release-20261127-1`) and a `deploy` workflow (currently disabled; releases are deployed manually). [#127](https://github.com/seren-wib/coffee-shop/pull/127)
 - [2026/11/23] **Front end complete**: 18 screens for customers and admins. [#111](https://github.com/seren-wib/coffee-shop/pull/111) ~ [#119](https://github.com/seren-wib/coffee-shop/pull/119)
 - [2026/11/19] **CI**: `backend` and `frontend` checks are required to merge into `main`. [#77](https://github.com/seren-wib/coffee-shop/pull/77)
 - [2026/11/17] **Requirements and design rewritten** as stage documents in `docs/specs/`. [#60](https://github.com/seren-wib/coffee-shop/pull/60), [#62](https://github.com/seren-wib/coffee-shop/pull/62)
@@ -60,7 +60,7 @@ coffee-shop keeps them in one repository:
 
 - **Requirements have IDs.** Every function (`FR-n`), quality condition (`NFR-n`), data rule (`DR-n`) and use case (`UC-n`) in the SRS has an ID that the design, test names and pull requests cite.
 - **Documents live next to the code.** The stage documents (plan, SRS, SDD, test plan, installation plan, maintenance plan) are Markdown in [`docs/specs/`](docs/specs/README.md), changed through pull requests and synced to Google Docs on every merge.
-- **It runs somewhere real.** CI gates `main`, and a passing `main` can deploy itself to the live site.
+- **It runs somewhere real.** CI gates `main`, and releases are deployed to the live site by tag, manually.
 
 ## Team
 
@@ -169,7 +169,7 @@ A few details:
 
 - **Status changes are conditional updates.** Each transition is an `UPDATE ... WHERE order_status = <expected>`; zero rows changed means `409 INVALID_STATE`, so two admins cannot ship the same order twice.
 - **Stock cannot go negative.** Orders take stock with a conditional `UPDATE` inside a SQLite `IMMEDIATE` transaction; a concurrency test runs 10 orders against the last unit of stock.
-- <a id="payments"></a>**Payments are confirmed on the server.** The browser opens the Toss Payments window in test mode; Django checks the amount against the order and confirms it with the provider. With no Toss key configured, payment calls return `503 PAYMENTS_DISABLED` and the rest of the shop keeps working. The live site runs without a key, so payment is off there.
+- <a id="payments"></a>**Payments are confirmed on the server.** The browser opens the Toss Payments window in test mode; Django checks the amount against the order and confirms it with the provider. With no Toss key configured, payment calls return `503 PAYMENTS_DISABLED` and the rest of the shop keeps working. The live site uses a Toss test key, so payments there run in test mode only.
 - **Members and admins are separate roles.** JWT access tokens; admin routes need the `ADMIN` role on the server, not only a hidden button.
 
 The full design is in [`docs/specs/sdd/`](docs/specs/sdd/README.md); deployment and installation are in [`docs/specs/sip/`](docs/specs/sip/README.md).
@@ -272,7 +272,7 @@ Put a Toss Payments **test** secret key in `.env` (`TOSS_SECRET_KEY=test_...`) a
 
 ## Privacy
 
-The live site is a course demo. Do not enter real names, phone numbers or addresses there, and do not use a real card: payments run in Toss test mode and are switched off on the live site. The database and backups are deleted after the course is graded.
+The live site is a course demo. Do not enter real names, phone numbers or addresses there, and do not use a real card: payments run in Toss test mode only. The database and backups are deleted after the course is graded.
 
 ## FAQ
 
