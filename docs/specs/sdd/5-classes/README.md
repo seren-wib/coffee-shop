@@ -24,3 +24,147 @@
 - 뷰: 클래스 하나가 경로 하나다. HTTP 메서드, 부르는 서비스 함수, 요구사항 ID를 표 한 줄로 적는다. 권한은 따로 적지 않으면 로그인한 회원(`IsAuthenticated`)이다.
 - 시리얼라이저: 클래스 이름과 맡는 일을 표 한 줄로 적는다.
 - 이 절의 함수 이름과 시그니처는 코드와 글자까지 같아야 한다. 클래스 표의 메서드는 `self`를 뺀 매개변수만 적는다. 코드가 바뀌면 같은 PR에서 이 절을 고친다.
+
+### 5.0.1 클래스 다이어그램
+
+아래 두 그림은 이 절의 표를 그림으로 옮긴 것이다. 표가 원본이고, 둘이 어긋나면 표와 코드를 따른다(2026-12-01 추가).
+
+모델 클래스와 연관(다중성). 열과 제약은 데이터 모델 절이 원본이다.
+
+```mermaid
+classDiagram
+  direction LR
+  class User {
+    +int user_id
+    +str email
+    +str user_name
+    +str phone_number
+    +Role role
+    +datetime privacy_agreed_at
+    +is_staff() bool
+  }
+  class UserAddress {
+    +int address_id
+    +str recipient_name
+    +str zipcode
+    +str base_address
+    +bool is_default
+  }
+  class Product {
+    +int product_id
+    +str name
+    +str origin
+    +RoastLevel roast_level
+    +int base_price
+    +SalesStatus sales_status
+  }
+  class ProductOption {
+    +int option_id
+    +WeightSize weight_size
+    +GrindType grind_type
+    +int extra_price
+    +int stock_quantity
+    +price() int
+  }
+  class CartItem {
+    +int cart_item_id
+    +int quantity
+  }
+  class Order {
+    +str order_id
+    +OrderStatus order_status
+    +int total_product_amt
+    +int shipping_fee
+    +int final_payment_amt
+    +str courier_code
+    +str tracking_number
+  }
+  class OrderItem {
+    +str product_name
+    +int order_price
+    +int quantity
+  }
+  class Payment {
+    +str pg_order_id
+    +str pg_tid
+    +PaymentStatus payment_status
+    +PaymentMethod payment_method
+    +int paid_amount
+  }
+  User "1" --> "0..*" UserAddress
+  User "1" --> "0..*" CartItem
+  User "1" --> "0..*" Order
+  Product "1" *-- "1..*" ProductOption
+  CartItem "0..*" --> "1" ProductOption
+  Order "1" *-- "1..*" OrderItem
+  OrderItem "0..*" --> "1" ProductOption
+  Order "1" --> "0..*" Payment
+```
+
+주문·결제 서비스 모듈과 의존. 업무 규칙이 모듈 함수에 있어서(5.0) 모듈을 `<<module>>` 클래스로 그렸다. `PaymentsClient`는 코드에 있는 클래스가 아니다. `TossPaymentsClient`와 `FakePaymentsClient`가 같은 메서드(`confirm`, `cancel`, `get`)를 갖는다는 것을 나타낸다(5.3.8).
+
+```mermaid
+classDiagram
+  direction LR
+  class OrderViews {
+    <<orders/views.py>>
+    POST /api/orders/
+    POST /api/payments/confirm/
+  }
+  class orders_services {
+    <<module>>
+    +create_order(user, address_id, address) Order
+    +cancel_pending_order(user, order_id) Order
+    +request_cancel(user, order_id, reason) Order
+    +prepare(order_id) Order
+    +ship(order_id, courier_code, tracking_number) Order
+    +deliver(order_id) Order
+    +approve_cancel(order_id) Order
+    -_transition(order_id, expected, action)
+  }
+  class products_services {
+    <<module>>
+    +decrease_stock(option_id, quantity)
+    +increase_stock(option_id, quantity)
+    +set_stock(option_id, quantity)
+    +stop_sales(product_id)
+    +resume_sales(product_id)
+  }
+  class order_number {
+    <<module>>
+    +next_order_id(today) str
+  }
+  class payments {
+    <<module>>
+    +start_payment(user, order_id) Payment
+    +confirm_payment(user, payment_key, pg_order_id, amount) Order
+    +fail_payment(user, pg_order_id, code, message)
+    +cancel_success_payment(payment, reason)
+  }
+  class PaymentsClient {
+    <<duck typing>>
+    +confirm(payment_key, pg_order_id, amount) PgResult
+    +cancel(payment_key, reason, idempotency_key) PgResult
+    +get(payment_key) PgResult
+  }
+  class TossPaymentsClient
+  class FakePaymentsClient {
+    +reset()
+    +calls_to(method)
+  }
+  class DomainError {
+    +code
+    +message
+    +status
+  }
+  OrderViews ..> orders_services
+  OrderViews ..> payments
+  orders_services ..> products_services
+  orders_services ..> order_number
+  orders_services ..> payments : approve_cancel
+  payments ..> PaymentsClient : get_client()
+  PaymentsClient <|.. TossPaymentsClient
+  PaymentsClient <|.. FakePaymentsClient
+  orders_services ..> DomainError : raises
+  products_services ..> DomainError : raises
+```
