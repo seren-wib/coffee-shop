@@ -2,7 +2,7 @@
 
 ### 4.1 외부 비용
 
-금액은 2026-11-19에 본 공개 가격표로 낸 추정이고 실제 청구서가 아니다. 미국 달러, 세금 별도, 한 달은 730시간으로 셈했다. AWS 프리 티어 적용 여부는 운영자 계정에 달려 있어 빼고 셈했다. 운영 기간은 첫 배포(늦어도 2026-11-30)부터 시연·평가가 끝날 때까지이고, 끝나는 날은 2026-12-01 12:00 수업 발표 종료다(SRS [ADR-032](../srs/7-ADR/ADR-032-set-demo-and-availability-window.md)). (2026-12-01 변경. 이전에는 "끝나는 날은 미정이다")
+금액은 2026-11-19에 본 공개 가격표로 낸 추정이고 실제 청구서가 아니다. 미국 달러, 세금 별도, 한 달은 730시간으로 셈했다. AWS 프리 티어 적용 여부는 운영자 계정에 달려 있어 빼고 셈했다. 운영 기간은 첫 배포(늦어도 2026-11-30)부터 시연·평가가 끝날 때까지이고, 끝나는 날은 2026-12-09 수업 발표 종료다(시각 미정. 2026-12-01 변경. 이전에는 "2026-12-01 12:00")(SRS [ADR-032](../srs/7-ADR/ADR-032-set-demo-and-availability-window.md)). (2026-12-01 변경. 이전에는 "끝나는 날은 미정이다")
 
 | 항목 | 비용 | 비고 |
 | --- | --- | --- |
@@ -13,8 +13,8 @@
 | Cloudflare(DNS, 프록시, Origin CA) | $0 | Free 요금제 기능만 쓴다. 출처: [Cloudflare 요금제](https://www.cloudflare.com/plans/) |
 | 토스페이먼츠 테스트 모드 | $0 | 테스트 키는 실제 돈이 오가지 않아 수수료가 없다. 출처: [토스페이먼츠 API 키 문서](https://docs.tosspayments.com/reference/using-api/api-keys) |
 | 외부 감시(UptimeRobot 무료) | $0 | SDD [ADR-059](../sdd/12-ADR/ADR-059-monitor-with-uptimerobot.md). 출처: [UptimeRobot 요금](https://uptimerobot.com/pricing/) |
-| AWS IAM, OIDC 공급자, Systems Manager Run Command(자동 배포, 2026-11-27 추가) | $0 | IAM과 Run Command는 추가 요금이 없다. 출처: [AWS Systems Manager 요금](https://aws.amazon.com/systems-manager/pricing/) |
-| GitHub, GitHub Actions(CI, 문서 동기화, 자동 배포. 2026-11-27 자동 배포 추가) | $0 | 공개 레포의 표준 실행기는 무료다. 출처: [GitHub Actions 요금](https://docs.github.com/en/billing/managing-billing-for-your-products/managing-billing-for-github-actions/about-billing-for-github-actions) |
+| AWS IAM, OIDC 공급자, Systems Manager Run Command(자동 배포, 2026-11-27 추가. 비활성 설계) | $0 | IAM과 Run Command는 추가 요금이 없다. 출처: [AWS Systems Manager 요금](https://aws.amazon.com/systems-manager/pricing/) |
+| GitHub, GitHub Actions(CI, 문서 동기화, 자동 배포. 2026-11-27 자동 배포 추가. 자동 배포는 비활성) | $0 | 공개 레포의 표준 실행기는 무료다. 출처: [GitHub Actions 요금](https://docs.github.com/en/billing/managing-billing-for-your-products/managing-billing-for-github-actions/about-billing-for-github-actions) |
 | 합계 | 월 약 $14.96(추정) | EC2 + EBS + Elastic IP. 평가가 끝나면 운영 DB와 백업을 지우고(SDD 9.7절) 인스턴스, 볼륨, Elastic IP도 지워 과금을 멈춘다 |
 
 ### 4.2 규모

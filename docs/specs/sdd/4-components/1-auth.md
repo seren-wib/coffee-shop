@@ -50,6 +50,8 @@ AUTH_PASSWORD_VALIDATORS = [
 
 ### 4.1.1 회원가입 (FR-7, FR-58)
 
+![UC-2 회원가입의 시퀀스](../../../images/sequence-uc02-signup.drawio.svg)
+
 - 경로: `POST /api/auth/register/`, 공개.
 - 입력: `email`, `password`, `user_name`, `phone_number`, `privacy_agreed`(불리언, 2026-11-19 추가). `role`은 시리얼라이저 필드에 없어서 보내도 무시된다.
 - 처리:
@@ -65,6 +67,8 @@ AUTH_PASSWORD_VALIDATORS = [
 - 관리 명령(FR-53)으로 만든 관리자 계정은 이 경로를 지나지 않으므로 `privacy_agreed_at`이 NULL이다.
 
 ### 4.1.2 로그인과 토큰 발급 (FR-8, NFR-7)
+
+![UC-3 로그인과 토큰 발급의 시퀀스](../../../images/sequence-uc03-login.drawio.svg)
 
 - 경로: `POST /api/auth/token/`, 공개. simplejwt `TokenObtainPairView`를 상속한 `LoginView`.
 - 입력: `email`, `password`.
@@ -86,35 +90,12 @@ AUTH_PASSWORD_VALIDATORS = [
 
 `src/api/client.js`의 axios 응답 인터셉터 하나가 맡는다. 모든 API 호출이 이 인스턴스를 지나므로(NFR-31) 화면마다 따로 처리하지 않는다.
 
-```mermaid
-sequenceDiagram
-  participant P as 화면
-  participant C as client.js
-  participant A as Django API
-  P->>C: client.get("/orders/")
-  C->>A: GET /api/orders/ (Bearer 만료 토큰)
-  A-->>C: 401 NOT_AUTHENTICATED
-  alt 원 요청이 로그인·재발급이 아니고, 아직 재시도 안 함
-    C->>A: POST /api/auth/token/refresh/ {refresh}
-    alt 재발급 성공
-      A-->>C: 200 {access}
-      C->>C: 새 access 저장
-      C->>A: GET /api/orders/ (새 토큰)
-      A-->>C: 200
-      C-->>P: 응답
-    else 재발급 실패
-      A-->>C: 401
-      C->>C: 토큰 둘 다 지움
-      C-->>P: /login?next=/orders 로 이동
-    end
-  else 로그인·재발급 요청 자체의 401
-    C-->>P: 오류 그대로 (재발급 0회)
-  end
-```
+![액세스 토큰이 만료돼 401을 받은 요청을 `client.js`가 재발급 뒤 다시 보내는 시퀀스](../../../images/sequence-uc03-token-refresh.drawio.svg)
 
 - 요청 인터셉터: 저장된 액세스 토큰이 있으면 `Authorization: Bearer <access>`를 붙인다.
 - 응답 인터셉터: 401이고, `config.url`이 `/auth/token/`나 `/auth/token/refresh/`가 아니고, `config._retried`가 없으면 재발급을 한 번 시도한다. 재발급 요청은 같은 인스턴스로 보내되 `_retried=true`를 달아 다시 들어오지 않게 한다.
 - 401이 여러 요청에서 동시에 나면 재발급 요청은 하나만 보내고 나머지는 그 결과를 기다린다(진행 중인 재발급 Promise 하나를 모듈 변수로 공유).
+- 로그인·재발급 요청 자체의 401은 오류를 그대로 돌려주고 재발급을 하지 않는다.
 - 재발급이 실패하면 토큰을 지우고 `/login?next=<현재 경로>`로 보낸다. 로그인 성공 뒤 `next`로 돌아간다(UC-3 2단계). `next`는 `/`로 시작하는 같은 사이트 경로만 받는다(열린 리다이렉트 방지).
 
 ### 4.1.5 토큰 저장 (FR-8, FR-54)
@@ -129,6 +110,8 @@ sequenceDiagram
 - 회원 전용 화면은 `RequireAuth`가 토큰이 없으면 `/login?next=...`로 보낸다(7.0절).
 
 ### 4.1.7 내 정보 조회 (FR-11)
+
+![UC-10 내 정보 조회·수정과 비밀번호 변경의 시퀀스](../../../images/sequence-uc10-account.drawio.svg)
 
 - 경로: `GET /api/me/`, 회원·관리자.
 - 응답: 200, `{user_id, email, user_name, phone_number, role}`. 늘 `request.user` 자신이다. 경로에 ID가 없으므로 다른 회원 정보를 볼 방법이 없다(NFR-11).

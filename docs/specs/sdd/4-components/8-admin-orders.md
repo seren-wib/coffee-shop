@@ -77,30 +77,6 @@
 
 ### 4.8.10 관리자 주문 처리 시퀀스 (SEQ-09)
 
-```mermaid
-sequenceDiagram
-  actor A as 관리자
-  participant UI as React (SCR-13, SCR-14)
-  participant API as Django API
-  participant DB as SQLite
-  participant PG as 토스페이먼츠 API
-  A->>UI: 취소 요청 탭
-  UI->>API: GET /api/admin/orders/?status=CANCEL_REQUESTED
-  API-->>UI: 목록
-  A->>UI: 주문 상세에서 취소 승인
-  UI->>API: POST /api/admin/orders/{id}/cancel-approve/
-  API->>DB: 주문 CANCEL_REQUESTED 확인, SUCCESS 결제 찾기
-  API->>PG: POST /v1/payments/{paymentKey}/cancel
-  PG-->>API: 200 (CANCELED)
-  API->>DB: UPDATE payments SET CANCELLED WHERE SUCCESS
-  API->>DB: BEGIN IMMEDIATE
-  API->>DB: UPDATE orders SET CANCELLED WHERE CANCEL_REQUESTED
-  API->>DB: 재고 복원
-  API->>DB: COMMIT
-  API-->>UI: 200 {status: CANCELLED}
-  Note over A,UI: 배송 처리
-  A->>UI: 배송 준비 → 송장 등록 → 배송 완료
-  UI->>API: POST .../prepare/ → .../ship/ → .../deliver/
-  API->>DB: 조건부 UPDATE (PAID→PREPARING→SHIPPED→DELIVERED)
-  API-->>UI: 200
-```
+![UC-13에서 관리자가 주문을 찾고 배송 준비, 송장 등록, 배송 완료를 처리하는 시퀀스](../../../images/sequence-uc13-admin-orders.drawio.svg)
+
+![UC-14에서 취소 요청을 승인하거나 반려하고 승인 때 PG 결제를 취소하는 시퀀스](../../../images/sequence-uc14-cancel-approval.drawio.svg)

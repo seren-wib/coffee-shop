@@ -1,5 +1,7 @@
 ## 5. 사용사례
 
+![행위자와 UC-1 ~ UC-15, 시스템 경계와 외부 시스템을 보이는 use case diagram](../../images/usecase-diagram.drawio.svg)
+
 사용사례를 화면 단위로 묶었다. 괄호 안은 관련 요구사항과 화면 ID(SDD 7절의 SCR-n)다.
 
 ### 5.1 행위자
@@ -13,6 +15,20 @@
 - GitHub: 레포와 PR, Actions 검사를 맡는 외부 서비스. (2026-11-27 추가)
 - 개발자: PR을 `main`에 머지하는 팀원. (2026-12-01 추가. UC-15의 행위자)
 - AWS: 운영 서버가 있고 GitHub의 배포 명령을 서버에 전달하는 외부 서비스. (2026-12-01 추가. UC-15의 행위자)
+
+| 행위자 | 연결된 사용사례 |
+| --- | --- |
+| 비회원 | UC-1, UC-2, UC-3 |
+| 회원 | UC-1, UC-3 ~ UC-11 |
+| 관리자 | UC-3, UC-12 ~ UC-14 |
+| 결제대행사(PG) | UC-6, UC-14 |
+| 택배사 | UC-8 |
+| 운영자 | UC-15 |
+| 개발자 | UC-15 |
+| GitHub | UC-15 |
+| AWS | UC-15 |
+
+- UC-5 주문하기는 UC-6 결제하기를 include한다.
 
 ### UC-1 원두 둘러보기 (1차)
 
@@ -134,6 +150,8 @@ FR-50, FR-51, SCR-13, SCR-14, 행위자: 관리자, PG
 
 FR-61 ~ FR-63, NFR-37 ~ NFR-41, NFR-43, 행위자: 개발자, 운영자, GitHub, AWS (2026-11-27 NFR-43, 개발자, AWS 추가)
 
+(2026-12-01 추가) 아래 1·2번과 3번 마지막 문장은 FR-61이 요구하는 자동 배포 흐름이고, 지금은 동작하지 않는다. `deploy.yml`은 만들었지만 비활성이고, 배포는 수동 태그 배포다(SIP 2.3절).
+
 1. 개발자가 PR을 `main`에 머지한다. GitHub가 그 커밋으로 CI `backend`·`frontend`를 돌린다.
 2. 두 검사가 통과하면 GitHub가 그 커밋에 `release-YYYYMMDD-N` 태그를 달고, AWS를 거쳐 운영 서버에 그 태그로 배포 명령을 보낸다. 검사가 실패했거나 문서만 바뀌었으면 배포하지 않는다. 운영자는 같은 배포를 손으로도 시작할 수 있다(SIP 2.3절).
 3. 시스템이 태그를 받아 빌드하고, DB를 백업하고, 마이그레이션한 뒤 새 릴리스로 바꾸고 상태를 확인한다. GitHub가 밖에서 `version.txt`가 그 커밋인지 다시 본다.
@@ -143,54 +161,36 @@ FR-61 ~ FR-63, NFR-37 ~ NFR-41, NFR-43, 행위자: 개발자, 운영자, GitHub,
 4. 빌드·백업·마이그레이션이 실패하면 바꾸기 전에 멈추고 이전 릴리스가 계속 돈다(NFR-41).
 5. 바꾼 뒤 상태 확인이 실패하면 시스템이 직전 릴리스로 되돌린다(FR-62). 데이터를 바꾼 마이그레이션이 있었으면 운영자가 배포 직전 백업으로 DB를 복원한다(FR-63).
 
-### 5.2 행위자와 사용사례 다이어그램
 
-```mermaid
-flowchart LR
-  guest([비회원])
-  member([회원])
-  admin([관리자])
-  pg([결제대행사])
-  carrier([택배사])
-  operator([운영자])
-  github([GitHub])
+### 5.2 업무 흐름
 
-  uc1((UC-1 원두 둘러보기))
-  uc2((UC-2 회원가입))
-  uc3((UC-3 로그인))
-  uc4((UC-4 장바구니 관리))
-  uc5((UC-5 주문하기))
-  uc6((UC-6 결제하기))
-  uc7((UC-7 내 주문 보기))
-  uc8((UC-8 배송 추적))
-  uc9((UC-9 주문 취소))
-  uc10((UC-10 내 정보 관리))
-  uc11((UC-11 배송지 관리))
-  uc12((UC-12 원두 관리))
-  uc13((UC-13 주문·배송 처리))
-  uc14((UC-14 취소 요청 처리))
-  uc15((UC-15 릴리스 배포))
+![주문부터 결제, 배송 처리까지(UC-5, UC-6, UC-13) 행위자별 흐름을 보이는 activity diagram](../../images/activity-order-payment.drawio.svg)
 
-  guest --- uc1
-  guest --- uc2
-  guest --- uc3
-  member --- uc1
-  member --- uc3
-  member --- uc4
-  member --- uc5
-  member --- uc7
-  member --- uc8
-  member --- uc9
-  member --- uc10
-  member --- uc11
-  uc5 -.->|include| uc6
-  uc6 --- pg
-  uc8 --- carrier
-  admin --- uc3
-  admin --- uc12
-  admin --- uc13
-  admin --- uc14
-  uc14 --- pg
-  operator --- uc15
-  uc15 --- github
-```
+![주문 취소와 취소 요청 처리(UC-9, UC-14)의 행위자별 흐름을 보이는 activity diagram](../../images/activity-cancel-request.drawio.svg)
+
+![릴리스 배포(UC-15)의 행위자별 흐름을 보이는 activity diagram](../../images/activity-release-deploy.drawio.svg)
+
+### 5.3 추적표
+
+FR은 위 사용사례 머리의 요구사항 줄과 단계 본문, SCR은 같은 머리 줄과 SDD 7절을 따랐다. 테스트 열은 테스트 이름에 그 FR ID가 들어 있는 파일이다(백엔드 `backend/*/tests/`, 프론트엔드 `frontend/src/`의 `*.test.jsx`, 2026-12-01 확인). 파일을 적은 것이 그 UC의 FR 전부가 시험된다는 뜻은 아니다.
+
+| UC | FR | SCR | 테스트 |
+| --- | --- | --- | --- |
+| UC-1 | FR-1 ~ FR-6 | SCR-01, SCR-02 | `test_common_api.py`, `test_catalog_api.py`, `test_services.py`, `ProductDetailPage.test.jsx`, `ProductListPage.test.jsx` |
+| UC-2 | FR-7, FR-58 | SCR-04 | `test_auth_api.py`, `users/test_models.py`, `SignupPage.test.jsx` |
+| UC-3 | FR-8 ~ FR-10, FR-54 | SCR-03 | `test_auth_api.py`, `users/test_models.py`, `Layout.test.jsx` |
+| UC-4 | FR-19 ~ FR-22 | SCR-02, SCR-05 | `test_cart_api.py`, `CartPage.test.jsx`, `ProductDetailPage.test.jsx` |
+| UC-5 | FR-23, FR-24 | SCR-05, SCR-06 | `test_order_services.py`, `test_orders_api.py`, `CheckoutPage.test.jsx` |
+| UC-6 | FR-25 ~ FR-29, FR-60 | SCR-06, SCR-08 | `test_payments.py`, `test_payments_api.py`, `test_pg.py`, `CheckoutPage.test.jsx`, `CheckoutResultPage.test.jsx`, `OrderDetailPage.test.jsx` |
+| UC-7 | FR-30, FR-31, FR-55 | SCR-07, SCR-08 | `test_orders_api.py`, `OrderDetailPage.test.jsx`, `OrderListPage.test.jsx` |
+| UC-8 | FR-34, FR-35 | SCR-08 | `test_order_services.py`, `test_orders_api.py`, `OrderDetailPage.test.jsx` |
+| UC-9 | FR-32, FR-33 | SCR-08 | `test_orders_api.py`, `OrderDetailPage.test.jsx` |
+| UC-10 | FR-11 ~ FR-13 | SCR-09 | `test_auth_api.py`, `AccountPage.test.jsx` |
+| UC-11 | FR-14 ~ FR-18 | SCR-10 | `test_addresses_api.py`, `AddressPage.test.jsx` |
+| UC-12 | FR-36 ~ FR-43, FR-56 | SCR-11, SCR-12 | `test_admin_products_api.py`, `test_services.py`, `AdminProductPages.test.jsx` |
+| UC-13 | FR-44 ~ FR-49, FR-57 | SCR-13, SCR-14 | `test_admin_orders_api.py`, `orders/test_models.py`, `AdminOrderPages.test.jsx` |
+| UC-14 | FR-50, FR-51 | SCR-13, SCR-14 | `test_admin_orders_api.py`, `orders/test_models.py`, `test_payments.py`, `test_pg.py`, `AdminOrderPages.test.jsx` |
+| UC-15 | FR-61 ~ FR-63 | — | STP 8절 리허설 1, 4, 6, 8번(결과 없음) |
+
+- 이름에 그 ID가 들어간 테스트를 찾지 못한 FR: FR-10, FR-60 ~ FR-63. 이 중 FR-10은 `client.test.js`, `next.test.js`(STP 2.5), FR-60은 이름에 `nfr13`을 쓴 `test_payments_disabled.py`(STP 3.6.1)에 테스트가 있다.
+- UC 밖 FR: FR-52(상태 확인), FR-53(관리자 계정 생성), FR-59(개인정보 처리방침). FR 63개 가운데 60개가 위 표에 있고 3개가 밖이다.

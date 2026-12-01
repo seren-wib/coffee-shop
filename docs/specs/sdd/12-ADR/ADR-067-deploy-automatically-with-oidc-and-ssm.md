@@ -21,3 +21,5 @@
 #### Consequences
 
 받아들인 한계: SSM이 root로 실행해 `deploy.sh`에 빌드 계정 변수 `DEPLOY_BUILDER`를 더했다. 코드가 바뀐 머지마다 재시작으로 수십 초 502가 생기므로 시연 중에는 `DEPLOY_ENABLED`를 끈다. 배포 로그가 공개 실행 로그에 남는다. 빌드 시간은 첫 자동 배포에서 잰다(SIP 5절).
+
+- (2026-12-01 추가) 지금은 꺼져 있다. CD 워크플로(`deploy.yml`, #127)는 머지됐지만 저장소 변수 `DEPLOY_ENABLED`가 `true`가 아니라 작업이 돌지 않고, 배포는 수동 태그 배포다. 켜려면 [SIP 3.6절](../../sip/3-installation.md) 설정(`DEPLOY_ENABLED`=`true` 포함)과 [SIP 2.3절](../../sip/2-deployment.md) 수동 배포 한 번이 먼저다. 위 결정은 그대로 둔다.

@@ -75,6 +75,8 @@
 
 ### 3.6 자동 배포 (FR-61, NFR-43, SDD 11.4) (2026-11-27 추가)
 
+`deploy.yml`은 만들었지만 비활성이고, 배포는 수동 태그 배포다(2.3절). 아래는 켤 때 하는 설정이다(비활성 설계). 2026-12-01에 확인한 GitHub 저장소 변수·시크릿·environment는 0개다. (2026-12-01 추가)
+
 정책 틀은 레포 `deploy/aws/`에 있다. 계정 번호와 인스턴스 ID는 틀에 넣어 쓰고 레포에는 남기지 않는다.
 
 1. IAM OIDC 공급자: URL `https://token.actions.githubusercontent.com`, 대상 `sts.amazonaws.com`.

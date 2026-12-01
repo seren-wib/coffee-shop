@@ -8,67 +8,22 @@
 
 ### 1.1 시스템 맥락
 
-```mermaid
-flowchart LR
-  guest([비회원·회원])
-  admin([관리자])
-  op([운영자])
-  subgraph sys[커피 원두 쇼핑몰]
-    app[웹 화면 + REST API]
-  end
-  pg[[결제대행사<br>토스페이먼츠 테스트 모드]]
-  carrier[[택배사 조회 페이지<br>5곳]]
-  cf[[Cloudflare<br>DNS·프록시]]
-  aws[[AWS EC2]]
-
-  guest -->|HTTPS| cf
-  admin -->|HTTPS| cf
-  cf --> app
-  guest -->|결제창| pg
-  app -->|승인·취소 API| pg
-  guest -.->|새 탭 링크| carrier
-  op -->|SSH, 설치·관리| aws
-  gha[[GitHub Actions]] -->|OIDC, SSM 배포 명령| aws
-  aws --- app
-```
+![비회원·회원, 관리자, 운영자와 외부 시스템이 쇼핑몰과 주고받는 것을 보이는 시스템 맥락 그림](../../images/system-context.drawio.svg)
 
 | 외부 행위자·시스템 | 시스템과 주고받는 것 | 요구사항 |
 | --- | --- | --- |
 | 비회원, 회원 | 원두 조회, 가입, 로그인, 장바구니, 주문, 결제, 배송 조회 | UC-1 ~ UC-11 |
 | 관리자 | 원두·옵션·재고 관리, 주문·배송·취소 처리 | UC-12 ~ UC-14, NFR-10 |
-| 운영자 | 서버 접속, 배포, 관리자 계정 생성, 백업 확인 | FR-53, FR-61 ~ FR-63, NFR-24, NFR-25 |
+| 운영자 | 서버 접속(SSH), 배포, 관리자 계정 생성, 백업 확인 | FR-53, FR-61 ~ FR-63, NFR-24, NFR-25 |
 | 토스페이먼츠 | 브라우저는 결제창을 열고, 서버는 승인(confirm)·취소(cancel) API를 부른다. 웹훅은 받지 않는다 | FR-25 ~ FR-29, FR-50, SRS [ADR-023](../srs/7-ADR/ADR-023-confirm-toss-payment-on-server-without-webhook.md) |
 | 택배사 조회 페이지 | 브라우저가 송장번호를 넣은 주소를 새 탭으로 연다. 서버는 택배사와 통신하지 않는다 | FR-35 |
 | Cloudflare | 도메인 DNS, 프록시, 브라우저 쪽 인증서, HTTP → HTTPS 전환 | NFR-4, NFR-5, NFR-21 |
 | AWS | EC2 인스턴스 한 대, Elastic IP 하나, 보안 그룹 | NFR-20 |
+| GitHub Actions | (비활성 설계) OIDC로 AWS 권한을 받아 SSM으로 배포 명령을 보낸다. `deploy.yml`은 만들었지만 비활성이고, 배포는 수동 태그 배포다(SIP 2.3절) | FR-61, NFR-43 |
 
 ### 1.2 배포 단위
 
-```mermaid
-flowchart LR
-  browser[브라우저<br>React SPA 실행]
-  subgraph cfz[Cloudflare]
-    proxy[프록시<br>Always Use HTTPS<br>Full strict]
-  end
-  subgraph ec2[EC2 t3.micro · Ubuntu 24.04 · 서울]
-    nginx[nginx<br>443, Origin CA 인증서]
-    static[(frontend/dist<br>정적 파일)]
-    gunicorn[gunicorn<br>Django + DRF]
-    db[(SQLite<br>db.sqlite3, WAL)]
-    backup[(백업 폴더<br>최근 7개)]
-    timer[systemd timer<br>하루 한 번 백업]
-  end
-  pg[[토스페이먼츠 API]]
-
-  browser -->|HTTPS 443| proxy
-  proxy -->|HTTPS 443| nginx
-  nginx -->|/ 정적 파일| static
-  nginx -->|/api/ 프록시, 유닉스 소켓| gunicorn
-  gunicorn -->|Django ORM| db
-  gunicorn -->|HTTPS| pg
-  timer -->|sqlite3 .backup| backup
-  db -.-> timer
-```
+![브라우저, Cloudflare 프록시, EC2 안의 nginx·gunicorn·SQLite·백업과 토스페이먼츠 API의 배치와 통신을 보이는 배치 그림](../../images/deployment-diagram.drawio.svg)
 
 | 배포 단위 | 무엇 | 실행 방식 | 요구사항 |
 | --- | --- | --- | --- |
@@ -111,36 +66,10 @@ flowchart LR
 
 백엔드는 Django 앱 셋과 공통 모듈 하나로 나눈다. 앱마다 모델(데이터), 서비스(업무 규칙과 트랜잭션), 시리얼라이저(입력 검증과 응답 모양), 뷰(경로와 권한) 네 층을 둔다. 업무 규칙과 상태 변경은 서비스 함수에 두고, 읽기 query는 `products.queries`와 뷰에 있다. (2026-12-01 변경. 이전에는 "업무 규칙은 서비스 함수에만 두고, 뷰는 서비스를 부르고 결과를 HTTP 상태 코드로 바꾸기만 한다")
 
-```mermaid
-flowchart TB
-  subgraph view[뷰 · DRF APIView/ViewSet]
-    v1[users.views]
-    v2[products.views]
-    v3[orders.views]
-  end
-  subgraph svc[서비스 · 업무 규칙, transaction.atomic]
-    s1[users.services]
-    s2[products.services<br>재고·판매 상태]
-    s3[orders.services<br>주문·상태 전환]
-    s4[orders.payments<br>결제 처리]
-  end
-  subgraph model[모델 · Django ORM]
-    m1[User, UserAddress]
-    m2[Product, ProductOption]
-    m3[CartItem, Order, OrderItem, Payment]
-  end
-  pgc[orders.pg<br>TossPaymentsClient]
-  common[common<br>권한, 페이지네이션, 오류, 상태 확인]
+![백엔드 package와 그 사이의 의존을 보이는 package diagram](../../images/package-diagram.drawio.svg)
 
-  v1 --> s1 --> m1
-  v2 --> s2 --> m2
-  v3 --> s3 --> m3
-  v3 --> s4 --> m3
-  s3 --> s2
-  s4 --> pgc
-  s4 --> s3
-  view --> common
-```
+- 층: 뷰(DRF `APIView`와 generic view) → 서비스(업무 규칙, `transaction.atomic`) → 모델(Django ORM). 읽기 query는 `products.queries`에도 있다.
+- `orders.services`와 `orders.payments`는 서로 부른다(`orders.payments`는 `own_order`, `approve_cancel`은 `cancel_success_payment`). `orders.payments`는 `orders.pg`의 `TossPaymentsClient`를 쓰고, `orders.services`는 `products.services`의 재고 함수를 부른다.
 
 | 앱 | 모델 | 서비스 책임 | 4절 |
 | --- | --- | --- | --- |

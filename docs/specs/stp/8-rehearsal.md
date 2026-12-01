@@ -2,7 +2,7 @@
 
 <!-- 가짜만으로 확인 못 하는 것(결제 등). 도구 코드는 tools/<name>/. -->
 
-- 도구: 운영 서버의 `deploy/deploy.sh`, `deploy/backup.sh`, `sqlite3`(SIP 2절). 별도 도구 코드 없음. 1·7·8번은 `.github/workflows/deploy.yml`(SIP 2절)로 한다. (2026-11-27 끝 문장 추가)
+- 도구: 운영 서버의 `deploy/deploy.sh`, `deploy/backup.sh`, `sqlite3`(SIP 2절). 별도 도구 코드 없음. 1·7·8번은 `.github/workflows/deploy.yml`(SIP 2절)로 한다. (2026-11-27 끝 문장 추가) `deploy.yml`은 만들었지만 비활성이고, 배포는 수동 태그 배포다. 1·7·8번은 `deploy.yml`을 켠 뒤에 할 수 있다. (2026-12-01 추가)
 - 한 번 하는 준비: SIP 3절 설치, 정상 릴리스 태그 하나 배포. (2026-11-27 배포 리허설 행 추가. 결과는 아직 없음)
 
 | 순서 | 인수 항목 | 하는 일 | 확인 | 개발자 몫 |

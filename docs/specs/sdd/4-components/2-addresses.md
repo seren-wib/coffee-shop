@@ -56,3 +56,7 @@
 - 경로: `POST /api/me/addresses/{id}/default/`, 회원.
 - 처리(`set_default_address`, 한 트랜잭션): 다른 기본을 해제하는 UPDATE, 대상의 `is_default=TRUE` UPDATE 순서. 해제를 먼저 해야 부분 유니크 제약에 걸리지 않는다.
 - 응답: 200, 지정한 배송지.
+
+### 4.2.6 배송지 시퀀스 (UC-11)
+
+![UC-11 배송지 관리의 시퀀스](../../../images/sequence-uc11-addresses.drawio.svg)

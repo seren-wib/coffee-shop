@@ -19,3 +19,5 @@
 #### Consequences
 
 기록 없음
+
+- (2026-12-01 추가) 지금은 꺼져 있다. CD 워크플로(`deploy.yml`, #127)는 머지됐지만 저장소 변수 `DEPLOY_ENABLED`가 `true`가 아니라 작업이 돌지 않고, 배포는 수동 태그 배포다. 켜려면 [SIP 3.6절](../../sip/3-installation.md) 설정(`DEPLOY_ENABLED`=`true` 포함)과 [SIP 2.3절](../../sip/2-deployment.md) 수동 배포 한 번이 먼저다. 위 결정은 그대로 둔다.

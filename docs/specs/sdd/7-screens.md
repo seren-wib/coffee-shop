@@ -1,6 +1,8 @@
 ## 7. 화면 설계
 
-화면 흐름은 HW1 와이어프레임 14장(`docs/images/wireframes/`)을 따른다(SRS [ADR-020](../srs/7-ADR/ADR-020-follow-hw1-screen-flow.md) "화면 흐름은 HW1 와이어프레임을 따른다"). 색·글자·간격·부품 모양은 디자인 캔버스 BeanShop UI(화면 18장, 컴포넌트 시트, 레이아웃·내비게이션 규칙 보드, 2026-11-23)를 따른다. 이 절은 경로, 접근 권한, 공통 레이아웃, 디자인 규칙과 화면마다 쓰는 API를 정한다. 와이어프레임과 SRS가 다른 곳은 SRS를 따르고, 각 화면의 "와이어프레임과 다른 점"에 적는다.
+화면 흐름은 HW1 와이어프레임 14장을 따른다(SRS [ADR-020](../srs/7-ADR/ADR-020-follow-hw1-screen-flow.md) "화면 흐름은 HW1 와이어프레임을 따른다"). 색·글자·간격·부품 모양은 디자인 캔버스 BeanShop UI(화면 18장, 컴포넌트 시트, 레이아웃·내비게이션 규칙 보드, 2026-11-23)를 따른다. 이 절은 경로, 접근 권한, 공통 레이아웃, 디자인 규칙과 화면마다 쓰는 API를 정한다. 와이어프레임과 SRS가 다른 곳은 SRS를 따르고, 각 화면의 "와이어프레임과 다른 점"에 적는다.
+
+화면마다 두는 그림(`docs/images/wireframe-SCR-nn.drawio.svg`, 결제 결과는 `wireframe-SCR-06-result`)은 2026-12-01에 다시 그린 것이다. 이 절의 "와이어프레임과 다른 점"과 "와이어프레임에 없는 부품"에서 말하는 와이어프레임은 HW1의 14장이고, 그 파일은 git 기록에 있다. (2026-12-01 추가)
 
 화면마다 UI 부품을 소절로 나누고 부품 ID를 단다. 부품 ID는 화면 ID 뒤에 두 자리 순번을 붙인 것이다(`SCR-01-01`). 와이어프레임 그림 위 그 부품 자리에 같은 ID를 표시한다. 다른 문서와 코드에서 화면의 부품을 가리킬 때는 절 번호가 아니라 이 ID를 쓴다. 화면 전체에 해당하는 내용(데이터, 오류, 와이어프레임과 다른 점)은 그림 바로 아래 `7.x.0 화면 전체` 소절에 두고, 부품 소절은 그 뒤에 둔다.
 
@@ -87,7 +89,7 @@ React Router(`react-router-dom` 7)로 SRS 6.1 사이트맵의 경로를 그대�
 
 ### 7.1 SCR-01 원두 목록 (FR-1 ~ FR-5, NFR-2, UC-1)
 
-![SCR-01](../../images/wireframes/wireframes-01.drawio.svg)
+![SCR-01 원두 목록 화면의 와이어프레임](../../images/wireframe-SCR-01.drawio.svg)
 
 #### 7.1.0 화면 전체
 
@@ -121,7 +123,7 @@ React Router(`react-router-dom` 7)로 SRS 6.1 사이트맵의 경로를 그대�
 
 ### 7.2 SCR-02 원두 상세 (FR-6, FR-19)
 
-![SCR-02](../../images/wireframes/wireframes-02.drawio.svg)
+![SCR-02 원두 상세 화면의 와이어프레임](../../images/wireframe-SCR-02.drawio.svg)
 
 #### 7.2.0 화면 전체
 
@@ -156,7 +158,7 @@ React Router(`react-router-dom` 7)로 SRS 6.1 사이트맵의 경로를 그대�
 
 ### 7.3 SCR-03 로그인 (FR-8, FR-10)
 
-![SCR-03](../../images/wireframes/wireframes-03.drawio.svg)
+![SCR-03 로그인 화면의 와이어프레임](../../images/wireframe-SCR-03.drawio.svg)
 
 #### 7.3.0 화면 전체
 
@@ -181,7 +183,7 @@ React Router(`react-router-dom` 7)로 SRS 6.1 사이트맵의 경로를 그대�
 
 ### 7.4 SCR-04 회원가입 (FR-7)
 
-![SCR-04](../../images/wireframes/wireframes-04.drawio.svg)
+![SCR-04 회원가입 화면의 와이어프레임](../../images/wireframe-SCR-04.drawio.svg)
 
 #### 7.4.0 화면 전체
 
@@ -212,7 +214,7 @@ React Router(`react-router-dom` 7)로 SRS 6.1 사이트맵의 경로를 그대�
 
 ### 7.5 SCR-05 장바구니 (FR-20 ~ FR-22)
 
-![SCR-05](../../images/wireframes/wireframes-05.drawio.svg)
+![SCR-05 장바구니 화면의 와이어프레임](../../images/wireframe-SCR-05.drawio.svg)
 
 #### 7.5.0 화면 전체
 
@@ -233,7 +235,7 @@ React Router(`react-router-dom` 7)로 SRS 6.1 사이트맵의 경로를 그대�
 
 ### 7.6 SCR-06 주문/결제 (FR-23 ~ FR-25)
 
-![SCR-06](../../images/wireframes/wireframes-06.drawio.svg)
+![SCR-06 주문/결제 화면의 와이어프레임](../../images/wireframe-SCR-06.drawio.svg)
 
 #### 7.6.0 화면 전체
 
@@ -272,9 +274,11 @@ React Router(`react-router-dom` 7)로 SRS 6.1 사이트맵의 경로를 그대�
 
 ### 7.7 결제 결과 (`/checkout/result`, FR-26 ~ FR-28)
 
+![결제 결과 화면의 확인 중, 성공, 실패 상태와 부품 ID SCR-06-R01 ~ R03을 보이는 와이어프레임](../../images/wireframe-SCR-06-result.drawio.svg)
+
 #### 7.7.0 화면 전체
 
-- 와이어프레임이 없는 화면이다. SRS 6.1에서 SCR-06의 일부로 더해졌다. 그래서 부품 ID는 SCR-06 아래 `R`을 붙여 `SCR-06-R01`처럼 단다.
+- HW1 와이어프레임이 없는 화면이다. SRS 6.1에서 SCR-06의 일부로 더해졌다. 그래서 부품 ID는 SCR-06 아래 `R`을 붙여 `SCR-06-R01`처럼 단다.
 - 들어오면 쿼리를 읽는다.
   - `paymentKey`, `orderId`, `amount`가 있으면 `POST /api/payments/confirm/`(4.6.3).
   - `fail=1`이면 `POST /api/payments/fail/`(4.6.4)로 사유를 기록하고 실패를 보인다.
@@ -295,7 +299,7 @@ React Router(`react-router-dom` 7)로 SRS 6.1 사이트맵의 경로를 그대�
 
 ### 7.8 SCR-07 주문 목록 (FR-30, FR-55, UC-7)
 
-![SCR-07](../../images/wireframes/wireframes-07.drawio.svg)
+![SCR-07 주문 목록 화면의 와이어프레임](../../images/wireframe-SCR-07.drawio.svg)
 
 #### 7.8.0 화면 전체
 
@@ -318,7 +322,7 @@ React Router(`react-router-dom` 7)로 SRS 6.1 사이트맵의 경로를 그대�
 
 ### 7.9 SCR-08 주문 상세 (FR-29, FR-31 ~ FR-35, UC-7 ~ UC-9)
 
-![SCR-08](../../images/wireframes/wireframes-08.drawio.svg)
+![SCR-08 주문 상세 화면의 와이어프레임](../../images/wireframe-SCR-08.drawio.svg)
 
 #### 7.9.0 화면 전체
 
@@ -349,10 +353,12 @@ React Router(`react-router-dom` 7)로 SRS 6.1 사이트맵의 경로를 그대�
   - `can_cancel`: "주문 취소" → 확인 창 → `POST /api/orders/:id/cancel/`(FR-32).
   - `can_request_cancel`: "취소 요청" → 사유 입력 상자 → `POST /api/orders/:id/cancel-request/`(FR-33).
   - 배송 중부터는 취소 버튼을 비활성으로 보이고 "배송이 시작되어 취소할 수 없습니다"를 붙인다(UC-9 4단계).
+  - `CANCEL_REQUESTED`: 버튼 대신 취소 요청 사유와 "관리자 확인 중"을 보인다. (2026-12-01 추가)
+  - `CANCELLED`: 버튼 대신 "취소된 주문입니다."를 보인다. 취소 사유가 있으면 함께 보인다. (2026-12-01 추가)
 
 ### 7.10 SCR-09 회원정보 관리 (FR-11 ~ FR-13, UC-10)
 
-![SCR-09](../../images/wireframes/wireframes-09.drawio.svg)
+![SCR-09 회원정보 관리 화면의 와이어프레임](../../images/wireframe-SCR-09.drawio.svg)
 
 #### 7.10.0 화면 전체
 
@@ -378,16 +384,16 @@ React Router(`react-router-dom` 7)로 SRS 6.1 사이트맵의 경로를 그대�
 
 ### 7.11 SCR-10 배송지 관리 (FR-14 ~ FR-18)
 
-![SCR-10](../../images/wireframes/wireframes-10.drawio.svg)
+![SCR-10 배송지 관리 화면의 와이어프레임](../../images/wireframe-SCR-10.drawio.svg)
 
 #### 7.11.0 화면 전체
 
 - 데이터: `GET /api/me/addresses/`(4.2.1), 추가 `POST`(4.2.2), 수정 `PATCH`(4.2.3), 삭제 `DELETE`(4.2.4), 기본 지정 `POST .../default/`(4.2.5). 추가·수정은 같은 입력 상자를 쓴다.
 - 우편번호는 직접 입력한다. 주소 검색 서비스 연동은 범위 밖이다.
 
-#### 7.11.1 SCR-10-01 새 배송지 추가 버튼 (FR-15)
+#### 7.11.1 SCR-10-01 새 배송지 추가 입력 칸 (FR-15)
 
-- 배송지 추가·수정 입력 칸은 늘 보인다. "수정"(SCR-10-03)을 누르면 같은 칸이 수정 모드가 되고 "취소"로 추가 모드로 돌아간다. 추가 모드에만 "기본 배송지로 설정" 칸이 있다. 따로 여는 "새 배송지 추가 버튼"은 없다. (2026-12-01 변경. 이전에는 "입력 상자를 연다")
+- 배송지 추가·수정 입력 칸은 늘 보인다. "수정"(SCR-10-03)을 누르면 같은 칸이 수정 모드가 되고 "취소"로 추가 모드로 돌아간다. 추가 모드에만 "기본 배송지로 설정" 칸이 있다. 입력 칸을 따로 여는 버튼은 없다. (2026-12-01 변경. 이전에는 이 부품이 "새 배송지 추가 버튼"이고 "입력 상자를 연다"였다)
 
 #### 7.11.2 SCR-10-02 배송지 카드 (FR-14)
 
@@ -404,7 +410,7 @@ React Router(`react-router-dom` 7)로 SRS 6.1 사이트맵의 경로를 그대�
 
 ### 7.12 SCR-11 관리자 원두 목록 (FR-36, FR-42, FR-43, FR-56)
 
-![SCR-11](../../images/wireframes/wireframes-11.drawio.svg)
+![SCR-11 관리자 원두 목록 화면의 와이어프레임](../../images/wireframe-SCR-11.drawio.svg)
 
 #### 7.12.0 화면 전체
 
@@ -432,7 +438,7 @@ React Router(`react-router-dom` 7)로 SRS 6.1 사이트맵의 경로를 그대�
 
 ### 7.13 SCR-12 관리자 원두 등록/수정 (FR-37 ~ FR-41)
 
-![SCR-12](../../images/wireframes/wireframes-12.drawio.svg)
+![SCR-12 관리자 원두 등록/수정 화면의 와이어프레임](../../images/wireframe-SCR-12.drawio.svg)
 
 #### 7.13.0 화면 전체
 
@@ -465,7 +471,7 @@ React Router(`react-router-dom` 7)로 SRS 6.1 사이트맵의 경로를 그대�
 
 ### 7.14 SCR-13 관리자 주문 목록 (FR-44, FR-45, FR-57)
 
-![SCR-13](../../images/wireframes/wireframes-13.drawio.svg)
+![SCR-13 관리자 주문 목록 화면의 와이어프레임](../../images/wireframe-SCR-13.drawio.svg)
 
 #### 7.14.0 화면 전체
 
@@ -486,7 +492,7 @@ React Router(`react-router-dom` 7)로 SRS 6.1 사이트맵의 경로를 그대�
 
 ### 7.15 SCR-14 관리자 주문 상세/배송 처리 (FR-46 ~ FR-51, UC-13, UC-14)
 
-![SCR-14](../../images/wireframes/wireframes-14.drawio.svg)
+![SCR-14 관리자 주문 상세 화면의 와이어프레임](../../images/wireframe-SCR-14.drawio.svg)
 
 #### 7.15.0 화면 전체
 
@@ -524,9 +530,11 @@ React Router(`react-router-dom` 7)로 SRS 6.1 사이트맵의 경로를 그대�
 
 ### 7.16 SCR-15 개인정보 처리방침 (FR-59, 2026-11-19 추가)
 
+![SCR-15 개인정보 처리방침 화면의 와이어프레임](../../images/wireframe-SCR-15.drawio.svg)
+
 #### 7.16.0 화면 전체
 
-- 와이어프레임 없음. 본문 폭 안에 제목과 절 다섯 개를 글로 둔다.
+- HW1 와이어프레임 없음. 본문 폭 안에 제목과 절 다섯 개를 글로 둔다.
 - 데이터: 없음. 문구는 `src/pages/PrivacyPage.jsx` 안의 정적 텍스트이고 API를 부르지 않는다.
 
 #### 7.16.1 SCR-15-01 수집 항목

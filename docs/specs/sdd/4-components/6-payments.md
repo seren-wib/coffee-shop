@@ -11,18 +11,7 @@
 
 ### 4.6.0 결제 상태 기계 (DR-24)
 
-```mermaid
-stateDiagram-v2
-  [*] --> READY: 결제 시작 (회원)
-  READY --> SUCCESS: 승인 성공, 금액 일치, 주문 PENDING
-  READY --> CANCELLED: 요청 금액 다름 (승인 전, PG 호출 없음)
-  READY --> CANCELLED: 승인 성공, 승인 금액 다름 또는 주문 이미 취소 (PG 취소)
-  READY --> FAILED: 승인 실패, 결제창 실패
-  READY --> CANCELLED: 결제 대기 주문 즉시 취소 (4.5.8), 새 결제 시도로 대체 (4.6.2)
-  SUCCESS --> CANCELLED: 관리자 취소 승인 (PG 취소)
-  FAILED --> [*]
-  CANCELLED --> [*]
-```
+![결제 상태 `READY`, `SUCCESS`, `FAILED`, `CANCELLED`와 전환을 보이는 상태 기계 그림](../../../images/state-payment.drawio.svg)
 
 | 지금 | 다음 | 함수 | 요구사항 |
 | --- | --- | --- | --- |
@@ -32,6 +21,8 @@ stateDiagram-v2
 | `CANCELLED` | `CANCELLED` | `confirm_payment`(그 사이 `CANCELLED`가 된 시도가 승인되면 PG 취소 뒤 `pg_tid`와 사유를 다시 씀) | DR-23 |
 | `READY` | `FAILED` | `confirm_payment`(PG 거절 또는 `status`가 `DONE` 아님), `fail_payment` | FR-28 |
 | `SUCCESS` | `CANCELLED` | `cancel_success_payment` | FR-50 |
+
+`FAILED`와 `CANCELLED`가 끝 상태다(위 표의 `CANCELLED` → `CANCELLED` 행만 예외). 결제 시작은 회원, 취소 승인에 따른 취소는 관리자가 일으킨다.
 
 PG 통신 실패(`PgError`)는 결제를 `READY`로 두고 502 `PG_ERROR`다. (2026-12-01 변경. 이전에는 표의 `FAILED` 행이 "`confirm_payment`(PG 오류)"였고, 승인 뒤 PG 취소 경우와 `CANCELLED` → `CANCELLED` 행이 없었다)
 
@@ -43,6 +34,8 @@ PG 통신 실패(`PgError`)는 결제를 `READY`로 두고 502 `PG_ERROR`다. (2
 - `payments.pg_order_id`는 UNIQUE라 같은 시도 번호가 두 번 생기지 않는다.
 
 ### 4.6.2 결제 시작과 재결제 (FR-25, FR-29)
+
+![UC-6에서 결제 기록을 만들고 결제창을 여는 시퀀스](../../../images/sequence-uc06-payment-start.drawio.svg)
 
 - 경로: `POST /api/orders/{id}/payments/`, 회원.
 - 처리(`start_payment`, 한 트랜잭션):
@@ -60,53 +53,13 @@ PG 통신 실패(`PgError`)는 결제를 `READY`로 두고 502 `PG_ERROR`다. (2
 - 입력: `paymentKey`, `orderId`(= `pg_order_id`), `amount`. 토스가 `successUrl`에 붙여 준 값을 화면이 그대로 보낸다.
 - 처리(`confirm_payment`):
 
-```mermaid
-sequenceDiagram
-  actor M as 회원
-  participant UI as React
-  participant TP as 토스페이먼츠 결제창
-  participant API as Django API
-  participant PGAPI as 토스페이먼츠 API
-  participant DB as SQLite
-  UI->>API: POST /api/orders/{id}/payments/
-  API->>DB: INSERT payments READY
-  API-->>UI: 201 {pg_order_id, amount}
-  UI->>TP: 결제창 열기 (amount, pg_order_id)
-  M->>TP: 결제 수단 고르고 결제
-  TP-->>UI: successUrl?paymentKey&orderId&amount
-  UI->>API: POST /api/payments/confirm/ {paymentKey, orderId, amount}
-  API->>DB: 결제 기록 READY, 회원 소유 확인
-  opt amount != paid_amount
-    API->>DB: UPDATE payments SET CANCELLED, failure_reason
-    API-->>UI: 409 PAYMENT_MISMATCH (PG 호출 없음)
-  end
-  API->>PGAPI: POST /v1/payments/confirm {paymentKey, orderId, amount}
-  alt 승인 성공
-    PGAPI-->>API: 200 {status: DONE, totalAmount, method, approvedAt}
-    API->>DB: BEGIN IMMEDIATE
-    alt totalAmount == final_payment_amt 이고 주문 PENDING
-      API->>DB: UPDATE orders SET PAID WHERE PENDING (1행)
-      API->>DB: UPDATE payments SET SUCCESS WHERE READY
-      API->>DB: COMMIT
-      API-->>UI: 200 {order_id, status: PAID}
-    else 금액이 다르거나 주문이 PENDING 아님
-      API->>DB: UPDATE payments SET pg_tid, paid_amount (주문은 그대로), COMMIT
-      API->>PGAPI: POST /v1/payments/{paymentKey}/cancel
-      API->>DB: UPDATE payments SET CANCELLED, failure_reason
-      API-->>UI: 409 PAYMENT_MISMATCH 또는 ORDER_NOT_PENDING
-    end
-  else 승인 실패
-    PGAPI-->>API: 4xx {code, message}
-    API->>DB: UPDATE payments SET FAILED, failure_reason
-    API-->>UI: 402 PAYMENT_FAILED {message}
-  end
-```
+![UC-6에서 토스페이먼츠 승인과 금액 확인을 거쳐 주문을 결제 완료로 바꾸는 시퀀스](../../../images/sequence-uc06-payment-confirm.drawio.svg)
 
   1. `pg_order_id`로 결제 기록을 찾는다. 없거나 주문이 다른 회원 것이면 404. 이미 `SUCCESS`면 PG를 다시 부르지 않고 200으로 같은 결과를 돌려준다(새로 고침으로 두 번 부른 경우). `FAILED`·`CANCELLED`면 409 `INVALID_STATE`.
   2. 결제 기록이 결제 대기 주문 취소(4.5.8)로 `CANCELLED`가 된 경우는 PG를 부르지 않고 409 `ORDER_NOT_PENDING`이다. 토스페이먼츠는 서버가 승인 API를 부르기 전에는 돈을 빼지 않고, 승인되지 않은 결제는 10분 뒤 사라진다. 그래서 FR-27의 "PG 취소 요청"이 필요한 건 승인한 뒤 주문이 취소돼 있음을 안 경우(5번)뿐이다.
   3. 요청 `amount`가 `payment.paid_amount`(시작 때 금액)와 다르면 PG를 부르지 않고 결제를 `CANCELLED`, `failure_reason="결제 금액 불일치"`로 닫고 409 `PAYMENT_MISMATCH`로 답한다. 주문은 `PENDING` 그대로다(DR-23, FR-27). 토스는 결제창 금액과 다른 승인 요청을 403 `FORBIDDEN_REQUEST`로 거절하고 돈을 빼지 않으므로(3.2절 4단계) 취소할 돈이 없다. 승인 응답의 `totalAmount`가 다를 때의 5번 분기(PG 취소)는 방어용으로 남긴다.
   4. 트랜잭션 밖에서 `pg.confirm(paymentKey, orderId, amount)`. 토스는 결제 요청 뒤 10분 안에 승인해야 하므로, 늦게 온 확인 요청은 PG 오류로 7번 분기를 탄다. 이 10분 제한과 그때의 응답은 공개 문서 기준이고 스파이크에서 재지 않았다(3.2절 6단계).
-  5. PG 성공이면(`_mark_paid`):
+  5. PG 성공이면(`_mark_paid`. 승인 응답에서 `status`, `totalAmount`, `method`, `approvedAt`을 읽는다):
      - 먼저 따로 커밋하는 트랜잭션에서 `pg_tid=paymentKey`, `payment_method`(토스 `method`를 6.0.2 열거형으로: 카드 → `CARD`, 간편결제 → `EASY_PAY`, 계좌이체 → `TRANSFER`, 그 밖 → `OTHER`), `paid_amount=totalAmount`를 `WHERE payment_status='READY'`로 기록한다. 0행이면 새 결제 시도가 이 시도를 닫은 것이다.
      - `totalAmount == order.final_payment_amt`이면 한 저장점에서 결제를 먼저 `SUCCESS`, `approved_at`으로 바꾸고(`WHERE payment_status='READY'`), 1행일 때만 `UPDATE orders SET order_status='PAID' WHERE order_id=? AND order_status='PENDING'`. 이 두 UPDATE가 4.5.1 표의 `_mark_paid`다.
      - 금액이 다르거나, 시도가 대체됐거나, 주문 UPDATE가 0행(승인 중에 회원이 취소함, 또는 이미 결제됨)이면 주문은 그대로 두고(0행이면 저장점을 되돌림) `pg.cancel(paymentKey, 사유)`(`Idempotency-Key: cancel-<payment_id>`)를 부른 뒤, `READY`이거나 그 사이 `CANCELLED`가 된 결제 기록에 `CANCELLED`, `pg_tid`, 사유를 쓴다. PG 취소가 실패하면(`ALREADY_CANCELED_PAYMENT` 제외) 502 `PG_ERROR`다. 사유는 "결제 금액 불일치", "이미 취소된 주문", "이미 결제된 주문", "새 결제 시도로 대체"다(DR-23, FR-27). (2026-12-01 변경. 이전에는 주문 `PAID` UPDATE가 결제 `SUCCESS`보다 먼저라고 적었고, 함수 이름은 `mark_paid`였다)
@@ -148,6 +101,8 @@ class TossPaymentsClient:
 class FakePaymentsClient:
     # 테스트용. 미리 정한 결과(성공, 실패 코드, 다른 금액)를 돌려준다.
 ```
+
+`PaymentsClient`는 코드에 있는 클래스가 아니다. 두 클라이언트가 같은 메서드(`confirm`, `cancel`, `get`)를 갖는다는 것을 나타낸다(5.3.8). (2026-12-01 추가)
 
 - 결제 끄기(FR-60, 2026-11-27 ID 추가): 설정 `PAYMENTS_ENABLED`가 거짓이면(`TOSS_SECRET_KEY`가 비어 있고 클라이언트가 `TossPaymentsClient`일 때, 10.1절) `get_client()`와 결제 시작·확인이 PG를 부르거나 DB를 바꾸기 전에 503 `PAYMENTS_DISABLED`로 멈춘다. 결제 시작은 결제 기록을 만들지 않고, 확인은 결제를 `READY`로 두고, 관리자 취소 승인은 주문을 `CANCEL_REQUESTED`로 둔다. 이 프로젝트 전용 테스트 키가 생기기 전에 운영 서버를 띄우려는 것이다([ADR-065](../12-ADR/ADR-065-disable-payments-without-secret-key.md), SIP 3.4절) (2026-11-19 추가)
 

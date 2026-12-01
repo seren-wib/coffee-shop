@@ -11,25 +11,16 @@
 
 ### 4.7.0 판매 상태 기계 (DR-6, DR-7)
 
-```mermaid
-stateDiagram-v2
-  [*] --> ON_SALE: 원두 등록
-  ON_SALE --> SOLD_OUT: 모든 옵션 재고 0 (자동)
-  SOLD_OUT --> ON_SALE: 어느 옵션이든 재고 1 이상 (자동)
-  ON_SALE --> STOPPED: 판매 중지 (관리자)
-  SOLD_OUT --> STOPPED: 판매 중지 (관리자)
-  STOPPED --> ON_SALE: 판매 재개, 재고 있음 (관리자)
-  STOPPED --> SOLD_OUT: 판매 재개, 재고 없음 (관리자)
-```
-
 | 지금 | 일어난 일 | 다음 | 함수 | 조건부 UPDATE의 WHERE |
 | --- | --- | --- | --- | --- |
+| (없음) | 원두 등록 | `ON_SALE` | 4.7.2 | (INSERT) |
 | `ON_SALE` | 재고 감소로 모든 옵션 0 | `SOLD_OUT` | `decrease_stock`, `set_stock` | `sales_status='ON_SALE'` |
 | `SOLD_OUT` | 어느 옵션 재고 1 이상 | `ON_SALE` | `increase_stock`, `set_stock` | `sales_status='SOLD_OUT'` |
 | `ON_SALE`, `SOLD_OUT` | 판매 중지 | `STOPPED` | `stop_sales` | `sales_status IN ('ON_SALE','SOLD_OUT')` |
 | `STOPPED` | 판매 재개 | 재고가 있거나 옵션이 없으면 `ON_SALE`, 옵션이 있는데 모두 0이면 `SOLD_OUT` (2026-12-01 변경. 이전에는 "재고 있으면 `ON_SALE`, 없으면 `SOLD_OUT`") | `resume_sales` | `sales_status='STOPPED'` |
 | `STOPPED` | 재고 변화 | `STOPPED` 그대로 | (위 자동 UPDATE의 WHERE에 걸리지 않음) | DR-7 |
 
+- 판매 중지와 판매 재개는 관리자가 하고, `ON_SALE`과 `SOLD_OUT` 사이는 재고에 따라 자동으로 바뀐다.
 - 자동 전환의 WHERE에 지금 상태를 넣었기 때문에 판매 중지 원두는 재고가 바뀌어도 `SOLD_OUT`이나 `ON_SALE`로 덮이지 않는다(DR-7). 2026-11-17 당시 코드의 "재고 0이면 무조건 `SOLD_OUT`" 문제를 이렇게 고쳤다. (2026-12-01 변경. 이전에는 '지금 코드(`backend/`)의 … 이렇게 고친다')
 - 관리자는 `SOLD_OUT`을 직접 고르지 못한다. 수정 API의 시리얼라이저에 `sales_status` 필드가 없다(DR-6).
 - 옵션이 하나도 없는 원두는 "모든 옵션 재고 0"으로 보지 않는다. 등록 직후 `ON_SALE`이지만 고객 상세에서 옵션이 없어 담을 수 없다. 화면은 옵션이 없으면 "품절"을 보이고 담기 버튼을 끈다. (2026-12-01 변경. 이전에는 '화면은 "준비 중"을 보인다')
@@ -152,26 +143,6 @@ def _mark_on_sale_if_sold_out(product_id):
 
 ### 4.7.13 관리자 원두 시퀀스 (SEQ-07, SEQ-08)
 
-```mermaid
-sequenceDiagram
-  actor A as 관리자
-  participant UI as React (SCR-11, SCR-12)
-  participant API as Django API
-  participant DB as SQLite
-  A->>UI: 원두 등록
-  UI->>API: POST /api/admin/products/
-  API->>DB: INSERT products (ON_SALE)
-  API-->>UI: 201
-  A->>UI: 옵션 추가 (200G, 홀빈, 재고 10)
-  UI->>API: POST /api/admin/products/{id}/options/
-  API->>DB: INSERT product_options
-  API-->>UI: 201
-  A->>UI: 재고를 0으로
-  UI->>API: PATCH .../options/{oid}/ {stock_quantity: 0}
-  API->>DB: UPDATE stock, 모든 옵션 0이면 ON_SALE→SOLD_OUT
-  API-->>UI: 200 (원두 SOLD_OUT)
-  A->>UI: 판매 중지
-  UI->>API: POST /api/admin/products/{id}/stop/
-  API->>DB: UPDATE ... WHERE sales_status IN (ON_SALE, SOLD_OUT)
-  API-->>UI: 200 (STOPPED)
-```
+![UC-12에서 관리자가 원두를 등록·수정하고 옵션을 추가하는 시퀀스](../../../images/sequence-uc12-admin-products-edit.drawio.svg)
+
+![UC-12에서 재고 조정에 따른 품절 전환과 판매 중지·재개를 처리하는 시퀀스](../../../images/sequence-uc12-admin-products-stock.drawio.svg)

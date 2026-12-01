@@ -4,110 +4,22 @@
 
 ### 6.0 ERD
 
-```mermaid
-erDiagram
-  users ||--o{ user_addresses : "가진다 (CASCADE)"
-  users ||--o{ cart_items : "담는다 (CASCADE)"
-  users ||--o{ orders : "주문한다 (PROTECT)"
-  products ||--|{ product_options : "나뉜다 (CASCADE)"
-  product_options ||--o{ cart_items : "담긴다 (CASCADE)"
-  product_options ||--o{ order_items : "주문된다 (PROTECT)"
-  orders ||--|{ order_items : "담는다 (CASCADE)"
-  orders ||--o{ payments : "결제된다 (PROTECT)"
+![엔티티, 관계, 속성을 Chen 표기로 보이는 개념 ERD](../../images/erd-conceptual.drawio.svg)
 
-  users {
-    INTEGER user_id PK
-    TEXT email UK
-    TEXT password
-    TEXT user_name
-    TEXT phone_number
-    TEXT role
-    BOOL is_active
-    BOOL is_superuser
-    DATETIME last_login
-    DATETIME privacy_agreed_at
-    DATETIME created_at
-  }
-  user_addresses {
-    INTEGER address_id PK
-    INTEGER user_id FK
-    TEXT recipient_name
-    TEXT recipient_phone
-    TEXT zipcode
-    TEXT base_address
-    TEXT detail_address
-    BOOL is_default
-    DATETIME created_at
-  }
-  products {
-    INTEGER product_id PK
-    TEXT name
-    TEXT origin
-    TEXT roast_level
-    INTEGER base_price
-    TEXT tasting_notes
-    TEXT description
-    TEXT image_url
-    TEXT sales_status
-    DATETIME created_at
-  }
-  product_options {
-    INTEGER option_id PK
-    INTEGER product_id FK
-    TEXT weight_size
-    TEXT grind_type
-    INTEGER extra_price
-    INTEGER stock_quantity
-  }
-  cart_items {
-    INTEGER cart_item_id PK
-    INTEGER user_id FK
-    INTEGER option_id FK
-    INTEGER quantity
-    DATETIME created_at
-  }
-  orders {
-    TEXT order_id PK
-    INTEGER user_id FK
-    TEXT order_status
-    TEXT status_before_cancel
-    TEXT cancel_reason
-    INTEGER total_product_amt
-    INTEGER shipping_fee
-    INTEGER final_payment_amt
-    TEXT recipient_name
-    TEXT recipient_phone
-    TEXT shipping_address
-    TEXT courier_code
-    TEXT tracking_number
-    DATETIME created_at
-    DATETIME shipped_at
-    DATETIME delivered_at
-  }
-  order_items {
-    INTEGER order_item_id PK
-    TEXT order_id FK
-    INTEGER option_id FK
-    TEXT product_name
-    TEXT weight_size
-    TEXT grind_type
-    INTEGER order_price
-    INTEGER quantity
-  }
-  payments {
-    INTEGER payment_id PK
-    TEXT order_id FK
-    TEXT pg_provider
-    TEXT pg_order_id UK
-    TEXT pg_tid UK
-    TEXT payment_method
-    TEXT payment_status
-    INTEGER paid_amount
-    TEXT failure_reason
-    DATETIME requested_at
-    DATETIME approved_at
-  }
-```
+![테이블의 열, 타입, PK·FK·UK와 관계를 보이는 물리 ERD](../../images/erd-physical.drawio.svg)
+
+![use case마다 데이터에 하는 C·R·U·D·E를 보이는 CRUDE matrix](../../images/crude-matrix.drawio.svg)
+
+| 관계 | 다중성 | 삭제 규칙 |
+| --- | --- | --- |
+| `users` 가진다 `user_addresses` | 1 : 0..* | CASCADE |
+| `users` 담는다 `cart_items` | 1 : 0..* | CASCADE |
+| `users` 주문한다 `orders` | 1 : 0..* | PROTECT |
+| `products` 나뉜다 `product_options` | 1 : 0..* | CASCADE |
+| `product_options` 담긴다 `cart_items` | 1 : 0..* | CASCADE |
+| `product_options` 주문된다 `order_items` | 1 : 0..* | PROTECT |
+| `orders` 담는다 `order_items` | 1 : 1..* | CASCADE |
+| `orders` 결제된다 `payments` | 1 : 0..* | PROTECT |
 
 ### 6.0.1 2026-11-17 당시 코드(`backend/`)와 달라진 점
 
