@@ -7,7 +7,7 @@
 | 의존 | 없음 |
 | 구현 모듈 | `users/models.py`의 `User`, `users/services.py`, `users/serializers.py`, `users/views.py`, `common/permissions.py`, 프론트엔드 `src/api/client.js`, `src/auth/` |
 
-`users` 앱과 프론트엔드 `src/api/client.js`, `src/auth/`. 인증은 djangorestframework-simplejwt의 JWT다(NFR-8). 사용자 모델은 커스텀 사용자 모델 `users.User`이고 이메일이 로그인 ID다(12.1절, 6.1절).
+`users` 앱과 프론트엔드 `src/api/client.js`, `src/auth/`. 인증은 djangorestframework-simplejwt의 JWT다(NFR-8). 사용자 모델은 커스텀 사용자 모델 `users.User`이고 이메일이 로그인 ID다([ADR-039](../12-ADR/ADR-039-use-custom-user-model-with-email.md), 6.1절).
 
 ### 4.1.0 설정
 
@@ -76,11 +76,11 @@ AUTH_PASSWORD_VALIDATORS = [
 
 ### 4.1.3 액세스 토큰 재발급 (FR-9)
 
-- 경로: `POST /api/auth/token/refresh/`, 공개. simplejwt `TokenRefreshView` 그대로.
+- 경로: `POST /api/auth/token/refresh/`, 공개. simplejwt `TokenRefreshView`를 상속한 `RefreshView`. 토큰 오류를 401 `INVALID_TOKEN`으로 바꾼다. (2026-12-01 변경. 이전에는 "`TokenRefreshView` 그대로")
 - 입력: `refresh`.
 - 응답: 200, `{access}`.
 - 오류: 401 `INVALID_TOKEN`(만료, 서명 위조, 형식 오류).
-- 리프레시 토큰은 돌려쓰기(rotation)와 폐기 목록(blacklist)을 쓰지 않는다. 7일이 지나면 다시 로그인한다. 폐기 목록이 없으므로 로그아웃은 브라우저에서 토큰을 지우는 것으로 끝난다(FR-54, 12.1절).
+- 리프레시 토큰은 돌려쓰기(rotation)와 폐기 목록(blacklist)을 쓰지 않는다. 7일이 지나면 다시 로그인한다. 폐기 목록이 없으므로 로그아웃은 브라우저에서 토큰을 지우는 것으로 끝난다(FR-54, [ADR-048](../12-ADR/ADR-048-store-tokens-in-local-storage.md)).
 
 ### 4.1.4 프론트엔드 401 처리와 재요청 (FR-10)
 
@@ -120,8 +120,8 @@ sequenceDiagram
 ### 4.1.5 토큰 저장 (FR-8, FR-54)
 
 - 액세스 토큰과 리프레시 토큰은 `localStorage`의 `coffee.access`, `coffee.refresh`에 둔다. 새로 고침해도 로그인이 유지된다.
-- `src/auth/tokenStore.js` 한 파일만 이 키를 읽고 쓴다. 다른 파일은 `getAccess()`, `setTokens()`, `clearTokens()`만 부른다.
-- `localStorage`는 페이지의 스크립트가 읽을 수 있어서 XSS에 약하다. CSP와 출력 이스케이프(9.6절)로 막는다. httpOnly 쿠키를 쓰지 않은 이유는 12.1절.
+- `src/auth/tokenStore.js` 한 파일만 이 키를 읽고 쓴다. 다른 파일은 `tokenStore`의 export(`getAccess`, `getRefresh`, `setTokens`, `clearTokens`, `getRole`, `isLoggedIn`)만 부른다. (2026-12-01 변경. 이전에는 "`getAccess()`, `setTokens()`, `clearTokens()`만 부른다")
+- `localStorage`는 페이지의 스크립트가 읽을 수 있어서 XSS에 약하다. CSP와 출력 이스케이프(9.6절)로 막는다. httpOnly 쿠키를 쓰지 않은 이유는 [ADR-048](../12-ADR/ADR-048-store-tokens-in-local-storage.md).
 
 ### 4.1.6 로그아웃 (FR-54)
 

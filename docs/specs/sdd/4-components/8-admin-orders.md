@@ -38,7 +38,7 @@
 ### 4.8.5 송장 등록과 배송 시작 (FR-48)
 
 - 경로: `POST /api/admin/orders/{id}/ship/`.
-- 입력: `courier_code`(5개 중 하나, 6.10절), `tracking_number`(숫자와 `-`, 1 ~ 30자).
+- 입력: `courier_code`(5개 중 하나, 6.10절), `tracking_number`(숫자와 `-`만, 숫자 1자 이상, 30자 이하). (2026-12-01 변경. 이전에는 "숫자와 `-`, 1 ~ 30자")
 - 처리(`ship`): 4.5.1 표의 조건부 UPDATE(`WHERE order_status='PREPARING'`)로 `courier_code`, `tracking_number`, `shipped_at=now`, `SHIPPED`를 한 문장에 쓴다.
 - 응답: 200.
 - 오류: 400(송장번호 빈 값·형식, 목록 밖 택배사), 409(배송 준비가 아님).
@@ -60,7 +60,7 @@
   5. 1행이면 주문 항목마다 `increase_stock`(4.7.7). 커밋.
 - 응답: 200, 관리자 주문 상세(`status=CANCELLED`, 결제 `CANCELLED`).
 - 같은 승인이 두 번 오면: 두 번째 요청은 1단계에서 409이거나, 동시에 들어왔으면 2단계 PG 취소는 "이미 취소" 성공으로 지나가고 3단계에서 0행이라 409다. 어느 쪽이든 재고는 한 번만 돌아간다(DR-21, FR-50 검증).
-- PG 취소를 DB보다 먼저 하는 이유: DB를 먼저 `CANCELLED`로 바꾸면 PG 오류 때 "주문은 취소, 결제는 성공"인 상태가 남고, 승인 경로가 `CANCEL_REQUESTED`만 받으므로 다시 시도할 길이 없다. 반대로 PG 먼저면 실패해도 주문이 요청 상태로 남아 재시도할 수 있다. 다른 관리자가 그 사이 반려하면 "결제는 취소, 주문은 결제 완료"가 될 수 있는데, 관리자가 한 명인 시연 환경에서는 받아들이고 12.1절에 남겼다.
+- PG 취소를 DB보다 먼저 하는 이유: DB를 먼저 `CANCELLED`로 바꾸면 PG 오류 때 "주문은 취소, 결제는 성공"인 상태가 남고, 승인 경로가 `CANCEL_REQUESTED`만 받으므로 다시 시도할 길이 없다. 반대로 PG 먼저면 실패해도 주문이 요청 상태로 남아 재시도할 수 있다. 다른 관리자가 그 사이 반려하면 "결제는 취소, 주문은 결제 완료"가 될 수 있는데, 관리자가 한 명인 시연 환경에서는 받아들이고 [ADR-047](../12-ADR/ADR-047-cancel-at-pg-before-database.md)에 남겼다.
 
 ### 4.8.8 취소 반려 (FR-51)
 
@@ -68,7 +68,7 @@
 - 처리(`reject_cancel`): `UPDATE orders SET order_status = status_before_cancel, status_before_cancel = NULL WHERE order_id=? AND order_status='CANCEL_REQUESTED'`. 0행이면 409.
 - `cancel_reason`은 지우지 않는다. 관리자 상세에서 반려된 요청의 사유를 볼 수 있다.
 - 응답: 200, `status`가 `PAID` 또는 `PREPARING`.
-- 지금 코드(`backend/`)는 반려하면 늘 `PREPARING`으로 돌린다. `status_before_cancel`로 요청 전 상태(`PAID` 또는 `PREPARING`)로 돌리도록 고친다.
+- 2026-11-17 당시 코드는 반려하면 늘 `PREPARING`으로 돌렸다. 지금은 `status_before_cancel`로 요청 전 상태(`PAID` 또는 `PREPARING`)로 돌린다. (2026-12-01 변경. 이전에는 "지금 코드(`backend/`)는 반려하면 늘 `PREPARING`으로 돌린다 … 고친다")
 
 ### 4.8.9 주문 검색 (FR-57)
 

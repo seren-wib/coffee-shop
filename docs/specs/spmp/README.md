@@ -13,4 +13,4 @@ Google Docs: https://docs.google.com/document/d/12f9rIr1QTdR_3I-XFNKyRkMnlw4ITTj
 | [5-organization-risk.md](5-organization-risk.md) | 조직과 위험 관리 | |
 | [6-feasibility.md](6-feasibility.md) | 타당성 분석 | |
 | [7-deliverables.md](7-deliverables.md) | 산출물 목록 | |
-| [8-decisions.md](8-decisions.md) | 확정 사항과 미결 | |
+| [8-ADR/](8-ADR/README.md) | 확정 사항과 미결 | ADR-001 ~ ADR-015 |

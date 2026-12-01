@@ -33,7 +33,7 @@ stateDiagram-v2
 | 함수 | 조건부 UPDATE의 WHERE | SET | 함께 하는 일 | 요구사항 |
 | --- | --- | --- | --- | --- |
 | `create_order` | (INSERT) | `PENDING` | 재고 차감, 장바구니 항목 삭제 | FR-23 |
-| `mark_paid` | `order_status='PENDING'` | `PAID` | 결제 `SUCCESS` | FR-26, DR-22 |
+| `_mark_paid` | `order_status='PENDING'` | `PAID` | 결제 `SUCCESS` | FR-26, DR-22 |
 | `cancel_pending_order` | `order_status='PENDING'` | `CANCELLED` | 재고 복원 | FR-32 |
 | `request_cancel` | `order_status IN ('PAID','PREPARING')` | `CANCEL_REQUESTED`, `status_before_cancel=<현재>`, `cancel_reason` | | FR-33 |
 | `prepare` | `order_status='PAID'` | `PREPARING` | | FR-47 |
@@ -44,6 +44,7 @@ stateDiagram-v2
 
 - 표에 없는 전환을 요청하면 바뀐 행이 0이고 409 `INVALID_STATE`다. 응답 `message`에 현재 상태의 한국어 이름을 넣는다("배송 중인 주문은 취소를 요청할 수 없습니다").
 - `CANCELLED`, `DELIVERED`에서 나가는 전환은 없다(DR-20).
+- 결제 승인의 함수 이름은 `orders/payments.py`의 내부 함수 `_mark_paid`다(2026-12-01 변경. 이전에는 `mark_paid`).
 - `request_cancel`의 `WHERE`는 실제로는 `order_status = <읽은 현재 상태>`로 쓴다. 읽은 뒤 다른 요청이 상태를 바꿨으면 0행이고, `status_before_cancel`에 틀린 값이 들어가지 않는다.
 
 ### 4.5.2 주문번호 생성 (DR-11)
@@ -59,7 +60,7 @@ def next_order_id(today: date) -> str:
     return f"{prefix}{seq:03d}"
 ```
 
-- `today`는 `timezone.localdate()`, 곧 Asia/Seoul 날짜다(12.1절). UTC 자정이 아니라 한국 자정에 001로 돌아간다.
+- `today`는 `timezone.localdate()`, 곧 Asia/Seoul 날짜다([ADR-042](../12-ADR/ADR-042-use-seoul-timezone.md)). UTC 자정이 아니라 한국 자정에 001로 돌아간다.
 - `create_order` 트랜잭션 안에서 부른다. 트랜잭션이 IMMEDIATE로 쓰기 잠금을 먼저 잡으므로 두 주문이 같은 번호를 읽지 않는다. 그래도 겹치면 PK 충돌로 트랜잭션 전체가 롤백되고 500이 아니라 409 `RETRY`로 답한다(화면은 "다시 시도해 주세요").
 - 일련번호가 세 자리라 하루 999건이 상한이다(DR-11). 시연 규모(주문 500건 전체, NFR-3)에서는 닿지 않는다.
 
@@ -94,14 +95,14 @@ flowchart TD
 ```
 
   1. 이 회원의 장바구니 항목 전부가 주문 대상이다. 서버는 항목을 조용히 빼지 않는다. 0개면 400 `EMPTY_CART`.
-  2. 항목마다 원두가 `ON_SALE`인지 잠금을 잡은 뒤 읽은 값으로 확인한다. 하나라도 아니면 롤백하고 409 `NOT_AVAILABLE`(NFR-16, DR-8). 화면 표시와 관계없이 서버가 다시 본다.
-  3. 재고는 `decrease_stock(option_id, quantity)`(4.7.6절) 조건부 UPDATE로 줄인다. 한 항목이라도 0행이면 예외를 던져 트랜잭션 전체가 롤백된다. 앞 항목에서 줄인 재고도 돌아간다(NFR-14).
+  2. 배송지 복사값을 만든다(6번. 다른 회원의 배송지면 404). 그다음 모든 항목의 원두가 `ON_SALE`인지 잠금을 잡은 뒤 읽은 값으로 확인한다. 하나라도 아니면 롤백하고 409 `NOT_AVAILABLE`과 문제 항목 ID 목록(NFR-16, DR-8). 화면 표시와 관계없이 서버가 다시 본다.
+  3. 모든 항목의 재고를 먼저 확인하고, 모자란 항목이 있으면 409 `OUT_OF_STOCK`과 그 ID 목록으로 답한다. 통과하면 항목마다 `decrease_stock(option_id, quantity)`(4.7.6절) 조건부 UPDATE로 줄인다. 한 항목이라도 0행이면 409 `OUT_OF_STOCK`(이때는 `details`가 없다)이고 트랜잭션 전체가 롤백된다. 앞 항목에서 줄인 재고도 돌아간다(NFR-14). (2026-12-01 변경. 이전에는 2번에서 항목마다 판매 상태를 확인하고, 3번에 전 항목 재고 확인 없이 `decrease_stock`만 적었다)
   4. 스냅샷: `product_name`, `weight_size`, `grind_type`(코드값), `order_price = base_price + extra_price`(DR-12).
   5. `total_product_amt = Σ(order_price × quantity)`, `shipping_fee = shipping_fee_for(total)`, `final_payment_amt = total + fee`(DR-13 ~ DR-15). 요청 본문의 금액은 받지 않는다.
   6. 배송지 복사: `recipient_name`, `recipient_phone`, `shipping_address = f"({zipcode}) {base_address} {detail_address}".strip()`(DR-18). 저장된 배송지는 `user=request.user`로 찾고, 없으면 404.
 - 응답: 201, 4.5.6의 주문 상세 모양(`status=PENDING`).
 - 오류: 400(`EMPTY_CART`, 배송지 형식), 404(다른 회원 배송지), 409(`NOT_AVAILABLE`, `OUT_OF_STOCK`, `RETRY`), 503(`ORDER_LIMIT`, 4.5.2). 409 본문의 `details.cart_item_ids`에 문제 항목을 넣어 화면이 어느 항목인지 보인다(UC-5 4단계). 재고·장바구니는 요청 전 그대로다(FR-23, NFR-14).
-- SRS FR-23의 "주문 가능한 모든 항목"은 화면 쪽 규칙으로 읽는다. 장바구니 화면은 주문할 수 없는 항목이 있으면 주문하기를 끄고 그 항목을 빼라고 안내한다(7.5절). 그래서 서버에 도착하는 주문은 늘 장바구니 전체이고, 섞여 있으면 409다. 이 해석은 12.1절에 적었다.
+- SRS FR-23은 2026-11-19에 "장바구니의 모든 항목"으로 바뀌었다(2026-12-01 변경. 이전에는 'SRS FR-23의 "주문 가능한 모든 항목"은 화면 쪽 규칙으로 읽는다'). 장바구니 화면은 주문할 수 없는 항목이 있으면 주문하기를 끄고 그 항목을 빼라고 안내한다(7.5절). 그래서 서버에 도착하는 주문은 늘 장바구니 전체이고, 섞여 있으면 409다. 이 해석은 [ADR-052](../12-ADR/ADR-052-order-whole-cart-or-reject.md)에 적었다.
 - 동시성: 재고 1개 옵션에 동시 주문이 들어와도 쓰기 트랜잭션이 하나씩 돌고, 두 번째부터는 조건부 UPDATE가 0행이라 409다(NFR-15). 3.1절 스파이크에서 확인했다(2026-11-19, IMMEDIATE 30라운드 모두 201 1건·409 9건·500 0건).
 - 주문번호는 호출자가 넘기지 않고 이 함수가 만든다(4.5.2).
 

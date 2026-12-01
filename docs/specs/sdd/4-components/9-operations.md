@@ -39,4 +39,4 @@
 
 - Django 로그는 표준 출력으로 내보내고 systemd journald가 모은다. 수준은 `LOG_LEVEL`(기본 `INFO`).
 - 요청 본문, `Authorization` 헤더, 비밀번호, 토큰, 연락처, 주소는 로그에 남기지 않는다(NFR-35, 9.5절).
-- 업무 이벤트는 ID만 남긴다: `order.created order_id=... user_id=...`, `payment.confirmed payment_id=...`, `payment.cancelled payment_id=... reason=AMOUNT_MISMATCH`.
+- 업무 이벤트 log는 남기지 않는다. application log는 상태 확인 실패, PG HTTP 4xx(method, 경로 구분, 상태, 코드), 승인 확인의 PG 통신 실패(코드, `payment_id`), PG 취소 실패(`payment_id`, 코드)뿐이다. (2026-12-01 변경. 이전에는 "업무 이벤트는 ID만 남긴다: `order.created …`, `payment.confirmed …`, `payment.cancelled …`")

@@ -12,4 +12,4 @@ Google Docs: https://docs.google.com/document/d/1hB4BEwVzEQwhsS1WoaLX-pkCMCrKybR
 | [4-nonfunctional.md](4-nonfunctional.md) | 비기능 요구사항 | NFR-1 ~ NFR-43 |
 | [5-use-cases.md](5-use-cases.md) | 사용사례 | UC-1 ~ UC-15 |
 | [6-interfaces.md](6-interfaces.md) | 외부 인터페이스 | |
-| [7-decisions.md](7-decisions.md) | 확정과 미결 | |
+| [7-ADR/](7-ADR/README.md) | 확정과 미결 | ADR-016 ~ ADR-035 |

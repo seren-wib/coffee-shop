@@ -7,7 +7,7 @@
 | 이름 | 종류 | 설정 위치 | 환경 | 쓰임 |
 | --- | --- | --- | --- | --- |
 | `SECRET_KEY` | 시크릿 | 개발: 각자 `.env` / 운영: EC2 `.env` | 개발, 운영 | JWT 서명, Django 서명. 없으면 서버가 뜨지 않는다 |
-| `DEBUG` | 설정 | `.env` | 개발 `True`, 운영 `False` | NFR-12. `True`일 때만 `/admin/` URL을 붙인다(12.1절). `False`인데 `ALLOWED_HOSTS`가 비면 서버가 뜨지 않는다 |
+| `DEBUG` | 설정 | `.env` | 개발 `True`, 운영 `False` | NFR-12. `True`일 때만 `/admin/` URL을 붙인다([ADR-040](12-ADR/ADR-040-disable-django-admin-in-production.md)). `False`인데 `ALLOWED_HOSTS`가 비면 서버가 뜨지 않는다 |
 | `ALLOWED_HOSTS` | 설정 | `.env`, 쉼표로 여러 개 | 개발 `localhost,127.0.0.1`, 운영 도메인(이름은 서버 `.env`에만) | Host 헤더 검사 |
 | `SQLITE_PATH` | 설정 | `.env` | 개발 기본 `backend/db.sqlite3`, 운영은 릴리스 폴더 밖의 데이터 폴더 | DB 파일 위치. 배포로 릴리스 폴더가 바뀌어도 DB는 그대로 |
 | `TOSS_SECRET_KEY` | 시크릿 | `.env` | 개발, 운영(둘 다 테스트 키) | 토스페이먼츠 승인·취소 API Basic 인증(4.6.5). `test_`로 시작하지 않으면 서버가 뜨지 않는다. 비어 있으면 결제를 끈다(`PAYMENTS_ENABLED`, 503 `PAYMENTS_DISABLED`) (2026-11-19 추가). NFR-42, FR-60 (2026-11-27 ID 추가) |
@@ -20,16 +20,17 @@
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.sqlite3",
-        "NAME": os.environ.get("SQLITE_PATH", BASE_DIR / "db.sqlite3"),
+        "NAME": os.environ.get("SQLITE_PATH") or BASE_DIR / "db.sqlite3",  # 빈 값도 기본 경로
         "OPTIONS": {
             "transaction_mode": "IMMEDIATE",   # 4.0절, 3.1절
             "timeout": 20,                     # 잠금 대기 초
-            "init_command": "PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;",  # 12.1절 WAL
+            "init_command": "PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;",  # ADR-038 WAL
         },
     }
 }
 ```
 
+- `SQLITE_PATH`는 비어 있어도 기본 경로를 쓴다(#135). (2026-12-01 변경. 이전에는 위 발췌가 `os.environ.get("SQLITE_PATH", 기본값)`이었다)
 - `ATOMIC_REQUESTS`는 켜지 않는다. IMMEDIATE 모드에서 켜면 읽기 요청까지 쓰기 잠금을 잡는다. 트랜잭션은 서비스 함수의 `transaction.atomic()`으로만 연다(4.0절).
 
 ### 10.2 프론트엔드 (Vite, 빌드 때)
@@ -41,7 +42,7 @@ Vite는 `VITE_`로 시작하는 변수만 빌드 결과에 넣는다. 빌드 결
 | `VITE_TOSS_CLIENT_KEY` | 공개 키 | 개발: `frontend/.env.local` / 운영: 서버 `.env`의 같은 이름을 `deploy.sh`가 읽어 빌드에 넘김 | 개발, 운영(테스트 키, 결제를 끈 동안은 비움) | 결제창 SDK 초기화(4.6.2) |
 | `VITE_APP_VERSION` | 설정 | 배포 스크립트가 `git rev-parse --short HEAD`로 넣음 | 운영(개발은 `dev`) | 푸터 버전 표시(NFR-24, 7.0.1절) |
 
-- `frontend/.env.local`은 `.gitignore` 대상이다. 레포에는 `frontend/.env.example`에 이름만 둔다.
+- `frontend/.env.local`은 `.gitignore` 대상이다. 레포에는 `frontend/.env.example`에 이름만 둔다(2026-12-01 확인: 이 파일은 아직 레포에 없다).
 
 ### 10.3 서버 파일 (환경 변수가 아닌 시크릿·설정)
 
@@ -53,6 +54,16 @@ Vite는 `VITE_`로 시작하는 변수만 빌드 결과에 넣는다. 빌드 결
 | SSH 개인 키 | 시크릿 파일 | 운영자 PC | 운영 |
 | `AWS_DEPLOY_ROLE_ARN`, `PROD_INSTANCE_ID`, `PROD_URL` | GitHub Actions 시크릿(식별자, 자격 증명 아님. 공개 실행 로그에서 가리려고 시크릿에 둔다) | 레포 Settings → Secrets and variables → Actions | 운영 배포(`deploy.yml`, 11.4절) (2026-11-27 추가) |
 | `DEPLOY_ENABLED` | GitHub Actions 저장소 변수 | 같은 화면의 Variables | `true`일 때만 자동 배포. 그 밖의 값이나 없음이면 멈춤(SIP 2절) (2026-11-27 추가) |
+
+배포·백업 script가 읽는 변수(선택, 없으면 기본값). (2026-12-01 추가)
+
+| 이름 | 읽는 script | 기본값 |
+| --- | --- | --- |
+| `REPO_URL` | `deploy/deploy.sh` | GitHub의 이 레포 HTTPS 주소 |
+| `DEPLOY_BUILDER` | `deploy/deploy.sh` | `SUDO_USER`, 없으면 `root` |
+| `BACKUP_DIR` | `deploy/backup.sh` | `/var/backups/coffee-shop` |
+| `BACKUP_KEEP` | `deploy/backup.sh` | `7` |
+| `SQLITE_PATH` | `deploy/backup.sh`(환경 변수로 받고 `.env`는 읽지 않는다) | `/srv/coffee-shop/data/db.sqlite3` |
 
 ### 10.4 외부 서비스 계정 (레포 밖)
 
