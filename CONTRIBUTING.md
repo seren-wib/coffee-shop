@@ -96,6 +96,7 @@ and pull requests, like code.
 - On every merge, `docs-sync` builds each stage document with
   [.github/scripts/build-docs.mjs](.github/scripts/build-docs.mjs) and overwrites its Google Doc
   (IDs in [.github/google-docs.json](.github/google-docs.json)). Never edit those Google Docs.
+  `docs/specs/README.md` is built on its own and synced to its own Google Doc.
   Course submission copies are made separately and are not committed.
 
 ## Language

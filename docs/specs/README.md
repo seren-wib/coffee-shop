@@ -2,7 +2,7 @@
 
 <!-- 세션은 이 파일부터 읽고, 필요한 파일만 연다. ID는 grep -rn "FR-12" docs/specs. -->
 
-Drive 폴더: 내 드라이브 [`projects-docs/coffee-shop`](https://drive.google.com/drive/folders/1cb-Z4lY-fqSHFXUT3KI3MllRmI_Y-s9g) (단계 문서 Google Docs). `main`에 머지될 때마다 `.github/workflows/docs-sync.yml`이 덮어쓴다. Google Docs에서 고치지 않는다. 과제 제출 합본은 따로 `소프트웨어공학/hw/hw1`, `hw/hw2`에 있다.
+Drive 폴더: 내 드라이브 [`projects-docs/coffee-shop`](https://drive.google.com/drive/folders/1cb-Z4lY-fqSHFXUT3KI3MllRmI_Y-s9g) (단계 문서 Google Docs와 [이 README의 사본](https://docs.google.com/document/d/1gdSDlOh_INJqrFPko7QyC5nyloL6-fJK-RmpTBtEBl4/edit)). `main`에 머지될 때마다 `.github/workflows/docs-sync.yml`이 덮어쓴다. Google Docs에서 고치지 않는다. 과제 제출 합본은 따로 `소프트웨어공학/hw/hw1`, `hw/hw2`에 있다.
 
 ## 문서 구조를 이렇게 나눈 이유와 출처
 
@@ -66,7 +66,43 @@ Drive 폴더: 내 드라이브 [`projects-docs/coffee-shop`](https://drive.googl
 | 테스트 | [STP](stp/README.md): [2 단위](stp/2-unit.md), [3 통합](stp/3-integration.md), [9 인수](stp/9-acceptance.md). 4 화면·5 종단 절은 빈 틀이다 | - | [`backend/common/tests/`](../../backend/common/tests/), [`backend/users/tests/`](../../backend/users/tests/), [`backend/products/tests/`](../../backend/products/tests/), [`backend/orders/tests/`](../../backend/orders/tests/); 화면 테스트: [`frontend/src/`](../../frontend/src/)의 `*.test.jsx` |
 | 왜 이렇게 했는지 (설계 결정) | ADR: [SPMP 8](spmp/8-ADR/README.md), [SRS 7](srs/7-ADR/README.md), [SDD 12](sdd/12-ADR/README.md) | - | - |
 | 보안 | [SDD 9 보안과 개인정보](sdd/9-security.md) | - | 관리자 권한: [`backend/common/permissions.py`](../../backend/common/permissions.py); 기본 인증과 요청 제한: [`backend/config/settings.py`](../../backend/config/settings.py); 본인 객체만 조회: [`backend/users/views.py`](../../backend/users/views.py), [`backend/orders/views.py`](../../backend/orders/views.py); CSP와 보안 헤더: [`deploy/nginx/coffee-shop-security-headers.conf`](../../deploy/nginx/coffee-shop-security-headers.conf) |
-| Google Docs 동기화 | 이 README 위쪽, [STP 7 CI](stp/7-ci.md), [SDD 2 디렉터리 구조](sdd/2-directories.md) | - | [`.github/workflows/docs-sync.yml`](../../.github/workflows/docs-sync.yml), [`.github/scripts/build-docs.mjs`](../../.github/scripts/build-docs.mjs) |
+| Google Docs 동기화 (단계 문서 6개와 이 README) | 이 README 위쪽, [STP 7 CI](stp/7-ci.md), [SDD 2 디렉터리 구조](sdd/2-directories.md) | - | [`.github/workflows/docs-sync.yml`](../../.github/workflows/docs-sync.yml), [`.github/scripts/build-docs.mjs`](../../.github/scripts/build-docs.mjs) |
+
+## 다른 사람이 이 문서만으로 결과를 낼 수 있는지
+
+(2026-12-02 추가)
+
+이 문서는 `docs/specs/`의 단계 문서와 [`docs/images/`](../images/)의 그림을 함께 가리킨다. 이 문서를 만든 사람이나 대화 기록이 없어도, 기능 구현에 필요한 요구사항, 알고리즘, schema, API, 클래스를 문서에서 찾을 수 있게 만들었다. 문서만 받은 제삼자(사람이나 새 Claude 세션)가 구현해서 테스트까지 통과하는지는 재지 않았다.
+
+### 결과를 내는 방법
+
+구현할 기능의 요구사항 ID 하나에서 시작한다. `grep -rn "FR-23" docs/specs`로 그 ID를 적은 곳을 찾고, 아래 순서로 읽는다.
+
+| 순서 | 확인할 것 | 위치 |
+| --- | --- | --- |
+| 1 | 요구사항과 검증 기준 | [SRS 3 FR](srs/3-functional/README.md)의 검증 열, 관련 [DR](srs/2-domain.md)·[NFR](srs/4-nonfunctional.md) |
+| 2 | 흐름 | [SRS 5 사용사례](srs/5-use-cases.md)와 5.3 추적표(UC → FR, SCR, 테스트 파일) |
+| 3 | 알고리즘, 오류 응답 | [SDD 4 컴포넌트 설계](sdd/4-components/README.md)의 해당 부품 |
+| 4 | schema | [SDD 6 데이터 모델](sdd/6-data-model.md) |
+| 5 | API | [SRS 6.2 API](srs/6-interfaces.md), 공통 규칙은 [SDD 8](sdd/8-api.md) |
+| 6 | 클래스·함수 시그니처 | [SDD 5 클래스·모듈 명세](sdd/5-classes/README.md) |
+| 7 | 화면 | [SDD 7 화면 설계](sdd/7-screens.md)의 SCR ID |
+| 8 | 이유 | 위 절이 가리키는 ADR |
+
+결과가 맞는지는 1번의 검증 열과 [STP](stp/README.md)로 확인한다.
+
+문서만으로 되지 않는 것:
+
+- 토스페이먼츠 키 같은 시크릿 값은 레포와 문서에 없다. 변수 이름은 [SDD 10](sdd/10-environment.md)에 있고, 시크릿 키가 없으면 결제가 꺼진다(FR-60).
+- 운영 서버와 도메인 접속 권한은 문서로 얻을 수 없다.
+- 토스 승인의 10분 만료 응답은 재지 못했고 가정이다([ADR-068](sdd/12-ADR/ADR-068-assume-toss-approval-expiry.md)).
+- STP의 4 화면 절과 5 종단 절은 빈 틀이다.
+
+### 예시
+
+> **요청**: "Claude, 주문 생성을 구현해줘."
+>
+> **답**: "네. 요구사항 FR-23과 DR-8, DR-10 ~ DR-15, DR-18, NFR-14 ~ NFR-16, 사용사례 UC-5를 확인했습니다. 알고리즘은 SDD 4.5.3 주문 생성(주문번호는 4.5.2, 상태 전환은 4.5.1, 재고 차감 `decrease_stock`은 4.7.6), schema는 SDD 6.2 `user_addresses`, 6.3 `products`, 6.4 `product_options`, 6.5 `cart_items`, 6.6 `orders`, 6.7 `order_items`, API는 SRS 6.2의 `POST /api/orders/`(규칙은 SDD 8), 클래스·함수는 SDD 5.3.3 `create_order(user, *, address_id=None, address=None)`, 5.3.9 `OrderListView`, 5.3.10 `OrderCreateSerializer`, 화면은 SDD 7.6 SCR-06, 결정은 ADR-042, ADR-052입니다. 이대로 주문 생성을 구현하겠습니다. 완료 기준은 FR-23의 검증 열입니다. 201과 `status=PENDING`, 주문번호 형식 DR-11, 재고 차감과 장바구니 항목 삭제, 한 항목이라도 재고가 모자라면 409이고 재고와 장바구니는 그대로여야 합니다."
 
 ## 헷갈리기 쉬운 것
 
