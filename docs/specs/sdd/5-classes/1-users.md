@@ -1,5 +1,7 @@
 ## 5.1 users 앱
 
+![users 앱의 class diagram](../../../images/class-diagram-users.drawio.svg)
+
 회원, 인증, 배송지. 4절의 "회원과 인증", "배송지" 부품을 구현한다.
 
 ### 5.1.1 모델 `users/models.py`

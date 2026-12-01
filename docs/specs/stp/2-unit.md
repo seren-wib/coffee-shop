@@ -2,10 +2,11 @@
 
 업무 규칙을 담은 함수를 API 없이 직접 부른다. 백엔드는 `django.test.TestCase`(메모리 SQLite, 테스트마다 롤백), 프론트엔드는 Vitest다. 함수 이름과 위치는 SDD 2절, 4절을 따른다.
 
-### 2.1 원두와 재고 (`products/tests/test_services.py`, DR-4는 `test_models.py`)
+### 2.1 원두와 재고 (`products/tests/test_services.py`, DR-1과 DR-4는 `test_models.py`)
 
 | 테스트 | SRS | 기대 |
 | --- | --- | --- |
+| `test_dr1_roast_level_check` | DR-1 | 로스팅 값 `BURNT`로 원두 저장 → `IntegrityError`(CHECK 제약) (2026-12-01 추가) |
 | `test_dr4_option_price_is_base_plus_extra` | DR-4, DR-13 | 기본 가격 18,000원 + 추가 금액 4,000원 → 옵션 가격 22,000원(정수) |
 | `test_dr5_decrease_stock_rejects_more_than_left` | DR-5, DR-10 | 재고 2에서 3 차감 → 409 `OUT_OF_STOCK` 예외, 재고 2 그대로 |
 | `test_dr5_set_stock_rejects_negative` | DR-5, FR-41 | `set_stock(-1)` → 400 예외, 재고 그대로 |
@@ -86,11 +87,13 @@
 
 | 테스트 | SRS | 기대 |
 | --- | --- | --- |
-| `NFR-33 formats won with thousands separator` (`src/lib/format.test.js`) | NFR-33 | `formatWon(29000)` → `29,000원`, `formatWon(0)` → `0원` |
-| `NFR-30 labels every status in Korean` (`src/lib/labels.test.js`) | NFR-30 | SDD 6.0.2 열거형 값마다 한국어 이름이 있음(빈 값 0개) |
-| `FR-10 retries the original request once after refresh` (`src/api/client.test.js`) | FR-10 | 가짜 어댑터: 401 → 재발급 200 → 원 요청 다시 200. 원 요청 2회, 재발급 1회 |
-| `FR-10 shares one refresh across concurrent 401s` | FR-10 | 동시 요청 3개가 401 → 재발급 요청 1회 |
-| `FR-10 does not refresh on login 401` | FR-10, NFR-7 | `/auth/token/` 401 → 재발급 0회, 오류 그대로 |
-| `FR-10 clears tokens and goes to login when refresh fails` | FR-10 | 재발급 401 → `localStorage` 토큰 둘 없음, `/login?next=<경로>`로 이동 |
-| `FR-10 rejects off-site next paths` | FR-10 | `next=https://evil.example` → `/`로 이동 |
-| `FR-54 clearTokens removes both tokens` (`src/auth/tokenStore.test.js`) | FR-54 | `coffee.access`, `coffee.refresh` 둘 다 없음 |
+| `formats with thousands separators and 원 (NFR-33)` (`src/lib/format.test.js`) | NFR-33 | `formatWon(29000)` → `29,000원`, `formatWon(0)` → `0원`, `formatWon(1234567)` → `1,234,567원` |
+| `shows the Korean name for order and sales codes (NFR-30)` (`src/components/StatusBadge.test.jsx`) | NFR-30 | `CANCEL_REQUESTED` → "취소 요청", 판매 상태 `SOLD_OUT` → "품절". 열거형 값 전부를 보지는 않는다 |
+| `refreshes once on 401 and retries with the new token` (`src/api/client.test.js`) | FR-10 | 가짜 어댑터: 401 → 재발급 200 → 원 요청 다시 200. 원 요청 2회, 재발급 1회 |
+| `shares one refresh between requests that fail together` (`src/api/client.test.js`) | FR-10 | 동시 요청 2개가 401 → 재발급 요청 1회 |
+| `does not refresh when the login request itself is rejected` (`src/api/client.test.js`) | FR-10, NFR-7 | `/auth/token/` 401 → 재발급 0회, 오류 그대로 |
+| `clears tokens and hands over to the login redirect when refresh fails` (`src/api/client.test.js`) | FR-10 | 재발급 401 → `localStorage` 토큰 둘 없음, 로그인 이동 handler 1회 호출 |
+| `falls back to / for anything that could leave the site` (`src/auth/next.test.js`) | FR-10 | `next=https://evil.example` 등 → `/` |
+| `clears both tokens` (`src/auth/tokenStore.test.js`) | FR-54 | 액세스·리프레시 토큰 둘 다 없음 |
+
+(2026-12-01 변경. 이전 표의 이름 8개는 코드에 글자 그대로 없었다. 예: `NFR-30 labels every status in Korean`(`src/lib/labels.test.js`, 없는 파일), `FR-10 shares one refresh across concurrent 401s`(동시 요청 3개). 위 이름은 코드의 `it` 이름이다. STP 1절의 "ID를 문자열 앞에" 규칙과는 다르다)

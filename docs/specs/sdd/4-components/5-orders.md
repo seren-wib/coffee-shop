@@ -11,29 +11,14 @@
 
 ### 4.5.0 주문 상태 기계
 
-```mermaid
-stateDiagram-v2
-  [*] --> PENDING: 주문 생성 (회원, 재고 차감)
-  PENDING --> PAID: 결제 승인, 금액 일치 (시스템)
-  PENDING --> CANCELLED: 즉시 취소 (회원, 재고 복원)
-  PAID --> PREPARING: 배송 준비 (관리자)
-  PAID --> CANCEL_REQUESTED: 취소 요청 (회원)
-  PREPARING --> CANCEL_REQUESTED: 취소 요청 (회원)
-  CANCEL_REQUESTED --> CANCELLED: 승인 (관리자, 재고 복원, PG 취소)
-  CANCEL_REQUESTED --> PAID: 반려, 요청 전 PAID
-  CANCEL_REQUESTED --> PREPARING: 반려, 요청 전 PREPARING
-  PREPARING --> SHIPPED: 송장 등록 (관리자)
-  SHIPPED --> DELIVERED: 배송 완료 (관리자)
-  CANCELLED --> [*]
-  DELIVERED --> [*]
-```
+![주문 상태 일곱 개와 전환을 보이는 상태 기계 그림](../../../images/state-order.drawio.svg)
 
 ### 4.5.1 상태 전환표 (DR-19, DR-20)
 
 | 함수 | 조건부 UPDATE의 WHERE | SET | 함께 하는 일 | 요구사항 |
 | --- | --- | --- | --- | --- |
 | `create_order` | (INSERT) | `PENDING` | 재고 차감, 장바구니 항목 삭제 | FR-23 |
-| `mark_paid` | `order_status='PENDING'` | `PAID` | 결제 `SUCCESS` | FR-26, DR-22 |
+| `_mark_paid` | `order_status='PENDING'` | `PAID` | 결제 `SUCCESS` | FR-26, DR-22 |
 | `cancel_pending_order` | `order_status='PENDING'` | `CANCELLED` | 재고 복원 | FR-32 |
 | `request_cancel` | `order_status IN ('PAID','PREPARING')` | `CANCEL_REQUESTED`, `status_before_cancel=<현재>`, `cancel_reason` | | FR-33 |
 | `prepare` | `order_status='PAID'` | `PREPARING` | | FR-47 |
@@ -42,8 +27,10 @@ stateDiagram-v2
 | `approve_cancel` | `order_status='CANCEL_REQUESTED'` | `CANCELLED` | 재고 복원, 성공 결제 PG 취소 | FR-50, DR-21 |
 | `reject_cancel` | `order_status='CANCEL_REQUESTED'` | `order_status=status_before_cancel`, `status_before_cancel=NULL` | 사유는 기록으로 남긴다 | FR-51 |
 
+- 전환을 일으키는 행위자: `create_order`, `cancel_pending_order`, `request_cancel`은 회원, `_mark_paid`는 시스템(결제 승인, 금액 일치), `prepare`, `ship`, `deliver`, `approve_cancel`, `reject_cancel`은 관리자다.
 - 표에 없는 전환을 요청하면 바뀐 행이 0이고 409 `INVALID_STATE`다. 응답 `message`에 현재 상태의 한국어 이름을 넣는다("배송 중인 주문은 취소를 요청할 수 없습니다").
 - `CANCELLED`, `DELIVERED`에서 나가는 전환은 없다(DR-20).
+- 결제 승인의 함수 이름은 `orders/payments.py`의 내부 함수 `_mark_paid`다(2026-12-01 변경. 이전에는 `mark_paid`).
 - `request_cancel`의 `WHERE`는 실제로는 `order_status = <읽은 현재 상태>`로 쓴다. 읽은 뒤 다른 요청이 상태를 바꿨으면 0행이고, `status_before_cancel`에 틀린 값이 들어가지 않는다.
 
 ### 4.5.2 주문번호 생성 (DR-11)
@@ -59,7 +46,7 @@ def next_order_id(today: date) -> str:
     return f"{prefix}{seq:03d}"
 ```
 
-- `today`는 `timezone.localdate()`, 곧 Asia/Seoul 날짜다(12.1절). UTC 자정이 아니라 한국 자정에 001로 돌아간다.
+- `today`는 `timezone.localdate()`, 곧 Asia/Seoul 날짜다([ADR-042](../12-ADR/ADR-042-use-seoul-timezone.md)). UTC 자정이 아니라 한국 자정에 001로 돌아간다.
 - `create_order` 트랜잭션 안에서 부른다. 트랜잭션이 IMMEDIATE로 쓰기 잠금을 먼저 잡으므로 두 주문이 같은 번호를 읽지 않는다. 그래도 겹치면 PK 충돌로 트랜잭션 전체가 롤백되고 500이 아니라 409 `RETRY`로 답한다(화면은 "다시 시도해 주세요").
 - 일련번호가 세 자리라 하루 999건이 상한이다(DR-11). 시연 규모(주문 500건 전체, NFR-3)에서는 닿지 않는다.
 
@@ -71,39 +58,20 @@ def next_order_id(today: date) -> str:
   - `{"address": {recipient_name, recipient_phone, zipcode, base_address, detail_address}}`: 새로 입력한 주소. 배송지 목록에 저장하지 않는다.
 - 처리(`create_order`, `transaction.atomic()` 하나):
 
-```mermaid
-flowchart TD
-  A([시작]) --> B[트랜잭션 시작, 쓰기 잠금]
-  B --> C[이 회원의 장바구니 항목 읽기<br>옵션·원두 함께]
-  C --> D{장바구니 항목이 있나}
-  D -- 없음 --> X1[400 EMPTY_CART]
-  D -- 있음 --> E[항목마다]
-  E --> F{원두 ON_SALE?}
-  F -- 아니오 --> X2[롤백, 409 NOT_AVAILABLE<br>항목 ID 목록]
-  F -- 예 --> G[decrease_stock 조건부 UPDATE]
-  G -- 0행 --> X3[롤백, 409 OUT_OF_STOCK<br>항목 ID 목록]
-  G -- 1행 --> H[OrderItem 스냅샷 준비]
-  H --> I{다음 항목}
-  I -- 있음 --> E
-  I -- 없음 --> J[상품 금액, 배송비, 최종 금액]
-  J --> K[next_order_id]
-  K --> L[Order INSERT PENDING<br>배송지 복사]
-  L --> M[OrderItem INSERT]
-  M --> N[주문한 장바구니 항목 DELETE]
-  N --> O[커밋, 201]
-```
+![`create_order`의 검사, 분기, 오류 응답을 보이는 처리 흐름 그림](../../../images/algorithm-create-order.drawio.svg)
 
   1. 이 회원의 장바구니 항목 전부가 주문 대상이다. 서버는 항목을 조용히 빼지 않는다. 0개면 400 `EMPTY_CART`.
-  2. 항목마다 원두가 `ON_SALE`인지 잠금을 잡은 뒤 읽은 값으로 확인한다. 하나라도 아니면 롤백하고 409 `NOT_AVAILABLE`(NFR-16, DR-8). 화면 표시와 관계없이 서버가 다시 본다.
-  3. 재고는 `decrease_stock(option_id, quantity)`(4.7.6절) 조건부 UPDATE로 줄인다. 한 항목이라도 0행이면 예외를 던져 트랜잭션 전체가 롤백된다. 앞 항목에서 줄인 재고도 돌아간다(NFR-14).
+  2. 배송지 복사값을 만든다(6번. 다른 회원의 배송지면 404). 그다음 모든 항목의 원두가 `ON_SALE`인지 잠금을 잡은 뒤 읽은 값으로 확인한다. 하나라도 아니면 롤백하고 409 `NOT_AVAILABLE`과 문제 항목 ID 목록(NFR-16, DR-8). 화면 표시와 관계없이 서버가 다시 본다.
+  3. 모든 항목의 재고를 먼저 확인하고, 모자란 항목이 있으면 409 `OUT_OF_STOCK`과 그 ID 목록으로 답한다. 통과하면 항목마다 `decrease_stock(option_id, quantity)`(4.7.6절) 조건부 UPDATE로 줄인다. 한 항목이라도 0행이면 409 `OUT_OF_STOCK`(이때는 `details`가 없다)이고 트랜잭션 전체가 롤백된다. 앞 항목에서 줄인 재고도 돌아간다(NFR-14). (2026-12-01 변경. 이전에는 2번에서 항목마다 판매 상태를 확인하고, 3번에 전 항목 재고 확인 없이 `decrease_stock`만 적었다)
   4. 스냅샷: `product_name`, `weight_size`, `grind_type`(코드값), `order_price = base_price + extra_price`(DR-12).
   5. `total_product_amt = Σ(order_price × quantity)`, `shipping_fee = shipping_fee_for(total)`, `final_payment_amt = total + fee`(DR-13 ~ DR-15). 요청 본문의 금액은 받지 않는다.
   6. 배송지 복사: `recipient_name`, `recipient_phone`, `shipping_address = f"({zipcode}) {base_address} {detail_address}".strip()`(DR-18). 저장된 배송지는 `user=request.user`로 찾고, 없으면 404.
 - 응답: 201, 4.5.6의 주문 상세 모양(`status=PENDING`).
 - 오류: 400(`EMPTY_CART`, 배송지 형식), 404(다른 회원 배송지), 409(`NOT_AVAILABLE`, `OUT_OF_STOCK`, `RETRY`), 503(`ORDER_LIMIT`, 4.5.2). 409 본문의 `details.cart_item_ids`에 문제 항목을 넣어 화면이 어느 항목인지 보인다(UC-5 4단계). 재고·장바구니는 요청 전 그대로다(FR-23, NFR-14).
-- SRS FR-23의 "주문 가능한 모든 항목"은 화면 쪽 규칙으로 읽는다. 장바구니 화면은 주문할 수 없는 항목이 있으면 주문하기를 끄고 그 항목을 빼라고 안내한다(7.5절). 그래서 서버에 도착하는 주문은 늘 장바구니 전체이고, 섞여 있으면 409다. 이 해석은 12.1절에 적었다.
+- SRS FR-23은 2026-11-19에 "장바구니의 모든 항목"으로 바뀌었다(2026-12-01 변경. 이전에는 'SRS FR-23의 "주문 가능한 모든 항목"은 화면 쪽 규칙으로 읽는다'). 장바구니 화면은 주문할 수 없는 항목이 있으면 주문하기를 끄고 그 항목을 빼라고 안내한다(7.5절). 그래서 서버에 도착하는 주문은 늘 장바구니 전체이고, 섞여 있으면 409다. 이 해석은 [ADR-052](../12-ADR/ADR-052-order-whole-cart-or-reject.md)에 적었다.
 - 동시성: 재고 1개 옵션에 동시 주문이 들어와도 쓰기 트랜잭션이 하나씩 돌고, 두 번째부터는 조건부 UPDATE가 0행이라 409다(NFR-15). 3.1절 스파이크에서 확인했다(2026-11-19, IMMEDIATE 30라운드 모두 201 1건·409 9건·500 0건).
 - 주문번호는 호출자가 넘기지 않고 이 함수가 만든다(4.5.2).
+- 저장 순서: 장바구니 항목은 옵션·원두와 함께 읽는다. 금액 계산 뒤 `next_order_id`, 주문 INSERT(`PENDING`, 배송지 복사), 주문 항목 INSERT, 주문한 장바구니 항목 DELETE, 커밋 순서다.
 
 ### 4.5.4 주문 화면 금액 표시 (FR-24)
 
@@ -111,6 +79,8 @@ flowchart TD
 - 결과 화면과 주문 상세는 저장된 `total_product_amt`, `shipping_fee`, `final_payment_amt`를 보인다.
 
 ### 4.5.5 내 주문 목록 (FR-30, FR-55)
+
+![UC-7 내 주문 목록과 상세를 보는 시퀀스](../../../images/sequence-uc07-my-orders.drawio.svg)
 
 - 경로: `GET /api/orders/`, 회원.
 - 입력: `status`(선택, `OrderStatus` 값 하나), `page`.
@@ -161,6 +131,8 @@ flowchart TD
 
 ### 4.5.7 배송 조회 링크 (FR-35, UC-8)
 
+![UC-8 배송 정보를 보고 택배사 조회 페이지를 여는 시퀀스](../../../images/sequence-uc08-tracking.drawio.svg)
+
 - 주문 상세 화면(SCR-08)은 `tracking_url`이 있으면 "배송 조회" 링크를 `<a href={tracking_url} target="_blank" rel="noopener noreferrer">`로 그린다.
 - 주소는 서버가 6.10절 표로 만든다. 프론트엔드는 주소 규칙을 모른다.
 
@@ -186,27 +158,9 @@ flowchart TD
 
 ### 4.5.10 주문·취소 시퀀스
 
-```mermaid
-sequenceDiagram
-  actor M as 회원
-  participant UI as React (SCR-05, SCR-06)
-  participant API as Django API
-  participant DB as SQLite
-  M->>UI: 장바구니에서 주문하기
-  UI->>API: GET /api/cart/, GET /api/me/addresses/
-  API-->>UI: 항목, 금액, 배송지
-  M->>UI: 배송지 고르고 결제하기
-  UI->>API: POST /api/orders/ {address_id}
-  API->>DB: BEGIN IMMEDIATE
-  API->>DB: 판매 상태 확인, 조건부 UPDATE 재고
-  API->>DB: INSERT orders, order_items, DELETE cart_items
-  API->>DB: COMMIT
-  API-->>UI: 201 {order_id, status: PENDING}
-  UI->>UI: 결제 시작 (4.6.2)
-  Note over M,UI: 결제창을 닫고 나간 경우
-  M->>UI: 주문 상세에서 취소
-  UI->>API: POST /api/orders/{id}/cancel/
-  API->>DB: UPDATE ... WHERE order_status='PENDING'
-  API->>DB: 재고 복원
-  API-->>UI: 200 {status: CANCELLED}
-```
+![UC-5 주문 생성의 시퀀스](../../../images/sequence-uc05-order.drawio.svg)
+
+![UC-9에서 결제 대기 주문 취소와 취소 요청을 처리하는 시퀀스](../../../images/sequence-uc09-cancel.drawio.svg)
+
+- 주문/결제 화면(SCR-06)은 들어올 때 `GET /api/cart/`와 `GET /api/me/addresses/`를 부르고, 주문 생성이 201 `{order_id, status: PENDING}`이면 이어서 결제를 시작한다(4.6.2).
+- 결제창을 닫고 나간 회원은 주문 상세에서 취소한다(4.5.8).

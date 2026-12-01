@@ -11,28 +11,19 @@
 
 ### 4.7.0 판매 상태 기계 (DR-6, DR-7)
 
-```mermaid
-stateDiagram-v2
-  [*] --> ON_SALE: 원두 등록
-  ON_SALE --> SOLD_OUT: 모든 옵션 재고 0 (자동)
-  SOLD_OUT --> ON_SALE: 어느 옵션이든 재고 1 이상 (자동)
-  ON_SALE --> STOPPED: 판매 중지 (관리자)
-  SOLD_OUT --> STOPPED: 판매 중지 (관리자)
-  STOPPED --> ON_SALE: 판매 재개, 재고 있음 (관리자)
-  STOPPED --> SOLD_OUT: 판매 재개, 재고 없음 (관리자)
-```
-
 | 지금 | 일어난 일 | 다음 | 함수 | 조건부 UPDATE의 WHERE |
 | --- | --- | --- | --- | --- |
+| (없음) | 원두 등록 | `ON_SALE` | 4.7.2 | (INSERT) |
 | `ON_SALE` | 재고 감소로 모든 옵션 0 | `SOLD_OUT` | `decrease_stock`, `set_stock` | `sales_status='ON_SALE'` |
 | `SOLD_OUT` | 어느 옵션 재고 1 이상 | `ON_SALE` | `increase_stock`, `set_stock` | `sales_status='SOLD_OUT'` |
 | `ON_SALE`, `SOLD_OUT` | 판매 중지 | `STOPPED` | `stop_sales` | `sales_status IN ('ON_SALE','SOLD_OUT')` |
-| `STOPPED` | 판매 재개 | 재고 있으면 `ON_SALE`, 없으면 `SOLD_OUT` | `resume_sales` | `sales_status='STOPPED'` |
+| `STOPPED` | 판매 재개 | 재고가 있거나 옵션이 없으면 `ON_SALE`, 옵션이 있는데 모두 0이면 `SOLD_OUT` (2026-12-01 변경. 이전에는 "재고 있으면 `ON_SALE`, 없으면 `SOLD_OUT`") | `resume_sales` | `sales_status='STOPPED'` |
 | `STOPPED` | 재고 변화 | `STOPPED` 그대로 | (위 자동 UPDATE의 WHERE에 걸리지 않음) | DR-7 |
 
-- 자동 전환의 WHERE에 지금 상태를 넣었기 때문에 판매 중지 원두는 재고가 바뀌어도 `SOLD_OUT`이나 `ON_SALE`로 덮이지 않는다(DR-7). 지금 코드(`backend/`)의 "재고 0이면 무조건 `SOLD_OUT`" 문제를 이렇게 고친다.
+- 판매 중지와 판매 재개는 관리자가 하고, `ON_SALE`과 `SOLD_OUT` 사이는 재고에 따라 자동으로 바뀐다.
+- 자동 전환의 WHERE에 지금 상태를 넣었기 때문에 판매 중지 원두는 재고가 바뀌어도 `SOLD_OUT`이나 `ON_SALE`로 덮이지 않는다(DR-7). 2026-11-17 당시 코드의 "재고 0이면 무조건 `SOLD_OUT`" 문제를 이렇게 고쳤다. (2026-12-01 변경. 이전에는 '지금 코드(`backend/`)의 … 이렇게 고친다')
 - 관리자는 `SOLD_OUT`을 직접 고르지 못한다. 수정 API의 시리얼라이저에 `sales_status` 필드가 없다(DR-6).
-- 옵션이 하나도 없는 원두는 "모든 옵션 재고 0"으로 보지 않는다. 등록 직후 `ON_SALE`이지만 고객 상세에서 옵션이 없어 담을 수 없다. 화면은 "준비 중"을 보인다.
+- 옵션이 하나도 없는 원두는 "모든 옵션 재고 0"으로 보지 않는다. 등록 직후 `ON_SALE`이지만 고객 상세에서 옵션이 없어 담을 수 없다. 화면은 옵션이 없으면 "품절"을 보이고 담기 버튼을 끈다. (2026-12-01 변경. 이전에는 '화면은 "준비 중"을 보인다')
 
 ### 4.7.1 전체 원두 목록 (FR-36)
 
@@ -84,15 +75,15 @@ def decrease_stock(option_id: int, quantity: int) -> None:
                .update(stock_quantity=F("stock_quantity") - quantity))
     if updated == 0:
         raise DomainError("OUT_OF_STOCK", "재고가 부족합니다.", 409)
-    _sync_sold_out(option_id)
+    _mark_sold_out_if_empty(_product_id_of(option_id))
 
-def _sync_sold_out(option_id):
-    product_id = ProductOption.objects.values_list("product_id", flat=True).get(pk=option_id)
+def _mark_sold_out_if_empty(product_id):
     if not ProductOption.objects.filter(product_id=product_id, stock_quantity__gt=0).exists():
         Product.objects.filter(pk=product_id, sales_status=SalesStatus.ON_SALE) \
                .update(sales_status=SalesStatus.SOLD_OUT)
 ```
 
+- 위 두 발췌는 수량이 1 미만인지 보는 검사(아래)를 줄였다. 두 함수 모두 UPDATE보다 먼저 검사한다. (2026-12-01 변경. 이전 발췌에는 backend에 없는 `_sync_sold_out`이 있었다)
 - 비교와 차감이 한 UPDATE 문이라 읽고 비교하고 쓰는 사이에 다른 주문이 끼지 않는다. 0 밑으로는 CHECK 제약도 막는다(6.4절).
 - `decrease_stock`, `increase_stock`은 `quantity`가 1 미만이면 400 `VALIDATION_ERROR`다(음수 차감이 재고를 늘리지 않게). 세 재고 함수 모두 없는 옵션 ID는 404 `NOT_FOUND`이고, `decrease_stock`은 조건부 UPDATE가 0행이면 먼저 409 `OUT_OF_STOCK`이다. 시그니처는 `decrease_stock(option_id, quantity)`, `increase_stock(option_id, quantity)`, `set_stock(option_id, quantity)`, `stop_sales(product_id)`, `resume_sales(product_id)`이고 모두 `None`을 돌려준다(2026-11-19 구현).
 - 호출한 쪽의 트랜잭션 안에서 돈다. 주문의 다른 항목이 실패하면 함께 롤백된다(NFR-14).
@@ -103,9 +94,12 @@ def _sync_sold_out(option_id):
 
 ```python
 def increase_stock(option_id: int, quantity: int) -> None:
+    product_id = _product_id_of(option_id)
     ProductOption.objects.filter(pk=option_id) \
         .update(stock_quantity=F("stock_quantity") + quantity)
-    product_id = ProductOption.objects.values_list("product_id", flat=True).get(pk=option_id)
+    _mark_on_sale_if_sold_out(product_id)
+
+def _mark_on_sale_if_sold_out(product_id):
     Product.objects.filter(pk=product_id, sales_status=SalesStatus.SOLD_OUT) \
         .update(sales_status=SalesStatus.ON_SALE)
 ```
@@ -121,7 +115,7 @@ def increase_stock(option_id: int, quantity: int) -> None:
   - 새 값이 1 이상이면 `SOLD_OUT` → `ON_SALE`.
   - `STOPPED`는 그대로(DR-7).
 - 오류: 400(음수, DR-5).
-- 관리자가 "늘리기·줄이기"를 고르는 대신 새 수량을 넣는다. 화면(SCR-12)은 재고 칸에 지금 값을 채워 두고 바꾼 값을 보낸다. 관리자가 화면을 보는 사이 주문으로 재고가 줄었다면 관리자 값으로 덮인다. 시연 규모에선 받아들이고, 12.1절에 남겼다.
+- 관리자가 "늘리기·줄이기"를 고르는 대신 새 수량을 넣는다. 화면(SCR-12)은 재고 칸에 지금 값을 채워 두고 바꾼 값을 보낸다. 관리자가 화면을 보는 사이 주문으로 재고가 줄었다면 관리자 값으로 덮인다. 시연 규모에선 받아들이고, [ADR-049](../12-ADR/ADR-049-send-new-stock-quantity.md)에 남겼다.
 
 ### 4.7.9 판매 중지 (FR-42)
 
@@ -149,26 +143,6 @@ def increase_stock(option_id: int, quantity: int) -> None:
 
 ### 4.7.13 관리자 원두 시퀀스 (SEQ-07, SEQ-08)
 
-```mermaid
-sequenceDiagram
-  actor A as 관리자
-  participant UI as React (SCR-11, SCR-12)
-  participant API as Django API
-  participant DB as SQLite
-  A->>UI: 원두 등록
-  UI->>API: POST /api/admin/products/
-  API->>DB: INSERT products (ON_SALE)
-  API-->>UI: 201
-  A->>UI: 옵션 추가 (200G, 홀빈, 재고 10)
-  UI->>API: POST /api/admin/products/{id}/options/
-  API->>DB: INSERT product_options
-  API-->>UI: 201
-  A->>UI: 재고를 0으로
-  UI->>API: PATCH .../options/{oid}/ {stock_quantity: 0}
-  API->>DB: UPDATE stock, 모든 옵션 0이면 ON_SALE→SOLD_OUT
-  API-->>UI: 200 (원두 SOLD_OUT)
-  A->>UI: 판매 중지
-  UI->>API: POST /api/admin/products/{id}/stop/
-  API->>DB: UPDATE ... WHERE sales_status IN (ON_SALE, SOLD_OUT)
-  API-->>UI: 200 (STOPPED)
-```
+![UC-12에서 관리자가 원두를 등록·수정하고 옵션을 추가하는 시퀀스](../../../images/sequence-uc12-admin-products-edit.drawio.svg)
+
+![UC-12에서 재고 조정에 따른 품절 전환과 판매 중지·재개를 처리하는 시퀀스](../../../images/sequence-uc12-admin-products-stock.drawio.svg)

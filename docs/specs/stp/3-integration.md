@@ -179,11 +179,11 @@
 | `test_fr53_created_admin_can_use_admin_routes` | FR-53, NFR-10 | 명령으로 만든 관리자 토큰으로 `GET /api/admin/orders/` 200 |
 | `test_fr53_create_admin_command` | FR-53 | `call_command("create_admin", ...)` 뒤 그 계정 토큰으로 `GET /api/admin/orders/` 200 |
 | `test_nfr12_production_needs_allowed_hosts` (`common/tests/test_production_checks.py`) | NFR-12 | `DEBUG=False`에 `ALLOWED_HOSTS`가 비면 `ImproperlyConfigured` |
-| `test_nfr13_only_test_toss_keys` | NFR-42, NFR-13 | `live_`·접두사 없는 키는 `ImproperlyConfigured`, `test_` 키는 켬, 빈 값은 끔 |
+| `test_nfr13_only_test_toss_keys` (`common/tests/test_production_checks.py`) | NFR-42, NFR-13 | `live_`·접두사 없는 키는 `ImproperlyConfigured`, `test_` 키는 켬, 빈 값은 끔 |
 | `test_nfr12_error_bodies_have_no_trace` | NFR-12 | `DEBUG=False`에서 없는 경로 404, 일부러 낸 예외 500 본문에 파일 경로·`Traceback` 없음 |
-| `test_nfr17_member_with_orders_cannot_be_deleted` | NFR-17 | 주문 있는 회원 `delete()` → `ProtectedError`, 회원 행 그대로 |
+| `test_nfr17_member_with_orders_cannot_be_deleted` (`orders/tests/test_models.py`) | NFR-17 | 주문 있는 회원 `delete()` → `ProtectedError`, 회원 행 그대로 |
 | `test_nfr28_responses_are_json` | NFR-28 | 상태 확인, 목록, 오류 응답 모두 `Content-Type: application/json` |
-| `test_nfr35_logs_have_no_secrets_or_contacts` | NFR-35 | `assertLogs`로 로그인·주문 요청 동안 로그를 모아 비밀번호, 토큰, 연락처, 주소 문자열 0건 |
+| `test_nfr35_logs_have_no_secrets_or_contacts` | NFR-35 | (2026-12-01 확인: 이 테스트는 코드에 없고 NFR-35의 자동 테스트는 없다. 수동 확인 항목은 SIP 4.1절이고 아직 하지 않았다. 아래는 계획이다. 2026-12-01 변경. 이전에는 표시 없이 있는 테스트처럼 적었다) `assertLogs`로 로그인·주문 요청 동안 로그를 모아 비밀번호, 토큰, 연락처, 주소 문자열 0건 |
 | `test_nfr3_seed_demo_counts` | NFR-3 | `seed_demo --products 5 --members 3 --orders 14`(작은 수) 뒤 행 수가 인수와 같음, 원두마다 옵션 1 ~ 9개, 회원마다 배송지 1 ~ 3개(기본 1개), `privacy_agreed_at` 채움 |
 | `test_nfr3_same_seed_gives_same_data` | NFR-3 | 같은 인수로 두 번(사이에 비움) → 원두·옵션·재고·회원·배송지·주문·주문 항목이 같음(시각·키·비밀번호 제외) |
 | `test_nfr3_orders_cover_every_status_with_matching_rows` | NFR-3, DR-13 ~ DR-15 | 주문 14건 → 상태 7가지가 2건씩, 금액·배송비·주문번호 형식이 규칙대로, 결제는 `PENDING`→`READY`, `CANCELLED`→`CANCELLED`, 나머지 `SUCCESS` 1건 |

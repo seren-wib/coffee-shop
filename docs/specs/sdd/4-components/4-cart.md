@@ -82,3 +82,9 @@ def shipping_fee_for(product_amount: int) -> int:
 
 - 경로: `DELETE /api/cart/items/{id}/`, 회원.
 - 응답: 204. 다른 회원 항목은 404.
+
+### 4.4.5 장바구니 시퀀스 (UC-4)
+
+![UC-4에서 원두를 장바구니에 담는 시퀀스](../../../images/sequence-uc04-cart-add.drawio.svg)
+
+![UC-4에서 장바구니를 조회하고 수량을 바꾸거나 항목을 빼는 시퀀스](../../../images/sequence-uc04-cart-edit.drawio.svg)

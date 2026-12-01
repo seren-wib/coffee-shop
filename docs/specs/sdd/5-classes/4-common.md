@@ -1,5 +1,7 @@
 ## 5.4 common, config
 
+![common과 config 모듈의 class diagram](../../../images/class-diagram-common.drawio.svg)
+
 모든 앱이 같이 쓰는 오류 형식, 페이지네이션, 권한, 상태 확인과 시작 시점 설정 검사.
 
 ### 5.4.1 오류 모듈 `common/exceptions.py`

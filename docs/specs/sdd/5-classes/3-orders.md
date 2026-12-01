@@ -1,5 +1,11 @@
 ## 5.3 orders 앱
 
+![orders 앱 모델 클래스의 class diagram](../../../images/class-diagram-orders-models.drawio.svg)
+
+![orders 앱의 장바구니·주문 서비스 모듈과 의존을 보이는 class diagram](../../../images/class-diagram-orders-services.drawio.svg)
+
+![orders 앱의 결제 모듈과 PG 클라이언트를 보이는 class diagram](../../../images/class-diagram-orders-payments.drawio.svg)
+
 장바구니, 주문, 결제, 관리자 주문 처리. 4절의 "장바구니", "주문", "결제", "관리자 주문·배송·취소" 부품을 구현한다.
 
 ### 5.3.1 모델 `orders/models.py`

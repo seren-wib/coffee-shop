@@ -14,6 +14,8 @@
 | [8-admin-orders.md](8-admin-orders.md) | 4.8 관리자 주문·배송·취소 | FR-44 ~ FR-51, FR-57 |
 | [9-operations.md](9-operations.md) | 4.9 운영 | FR-52, FR-53 |
 
+시퀀스 다이어그램은 UC마다 해당 부품 파일에 둔다. UC-15(릴리스 배포)는 화면과 API가 없어 시퀀스를 두지 않고, SRS 5절의 activity diagram과 11.4절의 pipeline 그림으로 보인다.
+
 ### 4.0 공통 규칙
 
 - 서비스 함수는 `transaction.atomic()` 안에서 돈다. SQLite 연결은 `transaction_mode="IMMEDIATE"`라 트랜잭션이 시작될 때 쓰기 잠금을 잡는다(10절, 3.1절). 그래서 한 순간에 쓰기 트랜잭션은 하나뿐이고, 상태 확인과 변경 사이에 다른 요청이 끼지 않는다.

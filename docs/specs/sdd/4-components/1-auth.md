@@ -7,7 +7,7 @@
 | 의존 | 없음 |
 | 구현 모듈 | `users/models.py`의 `User`, `users/services.py`, `users/serializers.py`, `users/views.py`, `common/permissions.py`, 프론트엔드 `src/api/client.js`, `src/auth/` |
 
-`users` 앱과 프론트엔드 `src/api/client.js`, `src/auth/`. 인증은 djangorestframework-simplejwt의 JWT다(NFR-8). 사용자 모델은 커스텀 사용자 모델 `users.User`이고 이메일이 로그인 ID다(12.1절, 6.1절).
+`users` 앱과 프론트엔드 `src/api/client.js`, `src/auth/`. 인증은 djangorestframework-simplejwt의 JWT다(NFR-8). 사용자 모델은 커스텀 사용자 모델 `users.User`이고 이메일이 로그인 ID다([ADR-039](../12-ADR/ADR-039-use-custom-user-model-with-email.md), 6.1절).
 
 ### 4.1.0 설정
 
@@ -50,6 +50,8 @@ AUTH_PASSWORD_VALIDATORS = [
 
 ### 4.1.1 회원가입 (FR-7, FR-58)
 
+![UC-2 회원가입의 시퀀스](../../../images/sequence-uc02-signup.drawio.svg)
+
 - 경로: `POST /api/auth/register/`, 공개.
 - 입력: `email`, `password`, `user_name`, `phone_number`, `privacy_agreed`(불리언, 2026-11-19 추가). `role`은 시리얼라이저 필드에 없어서 보내도 무시된다.
 - 처리:
@@ -66,6 +68,8 @@ AUTH_PASSWORD_VALIDATORS = [
 
 ### 4.1.2 로그인과 토큰 발급 (FR-8, NFR-7)
 
+![UC-3 로그인과 토큰 발급의 시퀀스](../../../images/sequence-uc03-login.drawio.svg)
+
 - 경로: `POST /api/auth/token/`, 공개. simplejwt `TokenObtainPairView`를 상속한 `LoginView`.
 - 입력: `email`, `password`.
 - 처리: `authenticate(email=..., password=...)`. 없는 이메일, 틀린 비밀번호, 비활성 계정이 모두 같은 분기로 간다.
@@ -76,52 +80,29 @@ AUTH_PASSWORD_VALIDATORS = [
 
 ### 4.1.3 액세스 토큰 재발급 (FR-9)
 
-- 경로: `POST /api/auth/token/refresh/`, 공개. simplejwt `TokenRefreshView` 그대로.
+- 경로: `POST /api/auth/token/refresh/`, 공개. simplejwt `TokenRefreshView`를 상속한 `RefreshView`. 토큰 오류를 401 `INVALID_TOKEN`으로 바꾼다. (2026-12-01 변경. 이전에는 "`TokenRefreshView` 그대로")
 - 입력: `refresh`.
 - 응답: 200, `{access}`.
 - 오류: 401 `INVALID_TOKEN`(만료, 서명 위조, 형식 오류).
-- 리프레시 토큰은 돌려쓰기(rotation)와 폐기 목록(blacklist)을 쓰지 않는다. 7일이 지나면 다시 로그인한다. 폐기 목록이 없으므로 로그아웃은 브라우저에서 토큰을 지우는 것으로 끝난다(FR-54, 12.1절).
+- 리프레시 토큰은 돌려쓰기(rotation)와 폐기 목록(blacklist)을 쓰지 않는다. 7일이 지나면 다시 로그인한다. 폐기 목록이 없으므로 로그아웃은 브라우저에서 토큰을 지우는 것으로 끝난다(FR-54, [ADR-048](../12-ADR/ADR-048-store-tokens-in-local-storage.md)).
 
 ### 4.1.4 프론트엔드 401 처리와 재요청 (FR-10)
 
 `src/api/client.js`의 axios 응답 인터셉터 하나가 맡는다. 모든 API 호출이 이 인스턴스를 지나므로(NFR-31) 화면마다 따로 처리하지 않는다.
 
-```mermaid
-sequenceDiagram
-  participant P as 화면
-  participant C as client.js
-  participant A as Django API
-  P->>C: client.get("/orders/")
-  C->>A: GET /api/orders/ (Bearer 만료 토큰)
-  A-->>C: 401 NOT_AUTHENTICATED
-  alt 원 요청이 로그인·재발급이 아니고, 아직 재시도 안 함
-    C->>A: POST /api/auth/token/refresh/ {refresh}
-    alt 재발급 성공
-      A-->>C: 200 {access}
-      C->>C: 새 access 저장
-      C->>A: GET /api/orders/ (새 토큰)
-      A-->>C: 200
-      C-->>P: 응답
-    else 재발급 실패
-      A-->>C: 401
-      C->>C: 토큰 둘 다 지움
-      C-->>P: /login?next=/orders 로 이동
-    end
-  else 로그인·재발급 요청 자체의 401
-    C-->>P: 오류 그대로 (재발급 0회)
-  end
-```
+![액세스 토큰이 만료돼 401을 받은 요청을 `client.js`가 재발급 뒤 다시 보내는 시퀀스](../../../images/sequence-uc03-token-refresh.drawio.svg)
 
 - 요청 인터셉터: 저장된 액세스 토큰이 있으면 `Authorization: Bearer <access>`를 붙인다.
 - 응답 인터셉터: 401이고, `config.url`이 `/auth/token/`나 `/auth/token/refresh/`가 아니고, `config._retried`가 없으면 재발급을 한 번 시도한다. 재발급 요청은 같은 인스턴스로 보내되 `_retried=true`를 달아 다시 들어오지 않게 한다.
 - 401이 여러 요청에서 동시에 나면 재발급 요청은 하나만 보내고 나머지는 그 결과를 기다린다(진행 중인 재발급 Promise 하나를 모듈 변수로 공유).
+- 로그인·재발급 요청 자체의 401은 오류를 그대로 돌려주고 재발급을 하지 않는다.
 - 재발급이 실패하면 토큰을 지우고 `/login?next=<현재 경로>`로 보낸다. 로그인 성공 뒤 `next`로 돌아간다(UC-3 2단계). `next`는 `/`로 시작하는 같은 사이트 경로만 받는다(열린 리다이렉트 방지).
 
 ### 4.1.5 토큰 저장 (FR-8, FR-54)
 
 - 액세스 토큰과 리프레시 토큰은 `localStorage`의 `coffee.access`, `coffee.refresh`에 둔다. 새로 고침해도 로그인이 유지된다.
-- `src/auth/tokenStore.js` 한 파일만 이 키를 읽고 쓴다. 다른 파일은 `getAccess()`, `setTokens()`, `clearTokens()`만 부른다.
-- `localStorage`는 페이지의 스크립트가 읽을 수 있어서 XSS에 약하다. CSP와 출력 이스케이프(9.6절)로 막는다. httpOnly 쿠키를 쓰지 않은 이유는 12.1절.
+- `src/auth/tokenStore.js` 한 파일만 이 키를 읽고 쓴다. 다른 파일은 `tokenStore`의 export(`getAccess`, `getRefresh`, `setTokens`, `clearTokens`, `getRole`, `isLoggedIn`)만 부른다. (2026-12-01 변경. 이전에는 "`getAccess()`, `setTokens()`, `clearTokens()`만 부른다")
+- `localStorage`는 페이지의 스크립트가 읽을 수 있어서 XSS에 약하다. CSP와 출력 이스케이프(9.6절)로 막는다. httpOnly 쿠키를 쓰지 않은 이유는 [ADR-048](../12-ADR/ADR-048-store-tokens-in-local-storage.md).
 
 ### 4.1.6 로그아웃 (FR-54)
 
@@ -129,6 +110,8 @@ sequenceDiagram
 - 회원 전용 화면은 `RequireAuth`가 토큰이 없으면 `/login?next=...`로 보낸다(7.0절).
 
 ### 4.1.7 내 정보 조회 (FR-11)
+
+![UC-10 내 정보 조회·수정과 비밀번호 변경의 시퀀스](../../../images/sequence-uc10-account.drawio.svg)
 
 - 경로: `GET /api/me/`, 회원·관리자.
 - 응답: 200, `{user_id, email, user_name, phone_number, role}`. 늘 `request.user` 자신이다. 경로에 ID가 없으므로 다른 회원 정보를 볼 방법이 없다(NFR-11).

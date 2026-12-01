@@ -11,5 +11,5 @@
 | FR-40 | 관리자는 옵션의 추가 금액을 고친다. | `PATCH /api/admin/products/{id}/options/{oid}/` 200, 바뀐 옵션 가격이 상세에 반영 |
 | FR-41 | 관리자는 옵션 재고를 늘리거나 줄인다. 재고에 따라 품절과 판매 중이 자동으로 바뀐다(DR-5, DR-6). | `PATCH .../options/{oid}/` 200. 마지막 재고 0 → 원두 `SOLD_OUT`, 다시 1 → `ON_SALE`. 음수 재고 400 |
 | FR-42 | 관리자는 원두 판매를 중지한다. 재고가 바뀌어도 판매 중지는 유지된다(DR-7). | `POST /api/admin/products/{id}/stop/` 200 → `STOPPED`, 재고 바꿔도 `STOPPED` |
-| FR-43 | 관리자는 판매 중지한 원두의 판매를 다시 시작한다. | `POST /api/admin/products/{id}/resume/` 200 → 재고 있으면 `ON_SALE`, 없으면 `SOLD_OUT` |
+| FR-43 | 관리자는 판매 중지한 원두의 판매를 다시 시작한다. | `POST /api/admin/products/{id}/resume/` 200 → 재고가 있거나 옵션이 없으면 `ON_SALE`, 옵션이 있는데 모두 0이면 `SOLD_OUT` (2026-12-01 변경. 이전에는 "재고 있으면 `ON_SALE`, 없으면 `SOLD_OUT`") |
 | FR-56 | 관리자는 원두를 이름의 일부로 검색한다. | `GET /api/admin/products/?search=에티` 200, 이름에 "에티"가 든 원두만(판매 중지 포함) |

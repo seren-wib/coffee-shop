@@ -1,131 +1,45 @@
 ## 6. 데이터 모델
 
-테이블 정의의 원본은 `backend/*/models.py`와 마이그레이션이다(12.1절). 이 절은 그 모델이 가져야 하는 열, 키, 제약과 각 제약이 지키는 요구사항을 적는다. 2026-11-17 결정(커스텀 사용자 모델, 시간대, 상품 이미지 URL, 택배사 고정 목록)을 반영했다. DB는 SQLite 3이고 Django가 연결마다 `PRAGMA foreign_keys = ON`을 켠다.
+테이블 정의의 원본은 `backend/*/models.py`와 마이그레이션이다([ADR-041](12-ADR/ADR-041-make-django-models-schema-source.md)). 이 절은 그 모델이 가져야 하는 열, 키, 제약과 각 제약이 지키는 요구사항을 적는다. 2026-11-17 결정(커스텀 사용자 모델, 시간대, 상품 이미지 URL, 택배사 고정 목록)을 반영했다. DB는 SQLite 3이고 Django가 연결마다 `PRAGMA foreign_keys = ON`을 켠다.
 
 ### 6.0 ERD
 
-```mermaid
-erDiagram
-  users ||--o{ user_addresses : "가진다 (CASCADE)"
-  users ||--o{ cart_items : "담는다 (CASCADE)"
-  users ||--o{ orders : "주문한다 (PROTECT)"
-  products ||--|{ product_options : "나뉜다 (CASCADE)"
-  product_options ||--o{ cart_items : "담긴다 (CASCADE)"
-  product_options ||--o{ order_items : "주문된다 (PROTECT)"
-  orders ||--|{ order_items : "담는다 (CASCADE)"
-  orders ||--o{ payments : "결제된다 (PROTECT)"
+![엔티티, 관계, 속성을 Chen 표기로 보이는 개념 ERD](../../images/erd-conceptual.drawio.svg)
 
-  users {
-    INTEGER user_id PK
-    TEXT email UK
-    TEXT password
-    TEXT user_name
-    TEXT phone_number
-    TEXT role
-    BOOL is_active
-    BOOL is_superuser
-    DATETIME last_login
-    DATETIME privacy_agreed_at
-    DATETIME created_at
-  }
-  user_addresses {
-    INTEGER address_id PK
-    INTEGER user_id FK
-    TEXT recipient_name
-    TEXT recipient_phone
-    TEXT zipcode
-    TEXT base_address
-    TEXT detail_address
-    BOOL is_default
-    DATETIME created_at
-  }
-  products {
-    INTEGER product_id PK
-    TEXT name
-    TEXT origin
-    TEXT roast_level
-    INTEGER base_price
-    TEXT tasting_notes
-    TEXT description
-    TEXT image_url
-    TEXT sales_status
-    DATETIME created_at
-  }
-  product_options {
-    INTEGER option_id PK
-    INTEGER product_id FK
-    TEXT weight_size
-    TEXT grind_type
-    INTEGER extra_price
-    INTEGER stock_quantity
-  }
-  cart_items {
-    INTEGER cart_item_id PK
-    INTEGER user_id FK
-    INTEGER option_id FK
-    INTEGER quantity
-    DATETIME created_at
-  }
-  orders {
-    TEXT order_id PK
-    INTEGER user_id FK
-    TEXT order_status
-    TEXT status_before_cancel
-    TEXT cancel_reason
-    INTEGER total_product_amt
-    INTEGER shipping_fee
-    INTEGER final_payment_amt
-    TEXT recipient_name
-    TEXT recipient_phone
-    TEXT shipping_address
-    TEXT courier_code
-    TEXT tracking_number
-    DATETIME created_at
-    DATETIME shipped_at
-    DATETIME delivered_at
-  }
-  order_items {
-    INTEGER order_item_id PK
-    TEXT order_id FK
-    INTEGER option_id FK
-    TEXT product_name
-    TEXT weight_size
-    TEXT grind_type
-    INTEGER order_price
-    INTEGER quantity
-  }
-  payments {
-    INTEGER payment_id PK
-    TEXT order_id FK
-    TEXT pg_provider
-    TEXT pg_order_id UK
-    TEXT pg_tid UK
-    TEXT payment_method
-    TEXT payment_status
-    INTEGER paid_amount
-    TEXT failure_reason
-    DATETIME requested_at
-    DATETIME approved_at
-  }
-```
+![테이블의 열, 타입, PK·FK·UK와 관계를 보이는 물리 ERD](../../images/erd-physical.drawio.svg)
 
-### 6.0.1 지금 코드(`backend/`)와 달라지는 점
+![use case마다 데이터에 하는 C·R·U·D·E를 보이는 CRUDE matrix](../../images/crude-matrix.drawio.svg)
 
-| 항목 | 지금 코드 | 이 판 | 근거 |
+| 관계 | 다중성 | 삭제 규칙 |
+| --- | --- | --- |
+| `users` 가진다 `user_addresses` | 1 : 0..* | CASCADE |
+| `users` 담는다 `cart_items` | 1 : 0..* | CASCADE |
+| `users` 주문한다 `orders` | 1 : 0..* | PROTECT |
+| `products` 나뉜다 `product_options` | 1 : 0..* | CASCADE |
+| `product_options` 담긴다 `cart_items` | 1 : 0..* | CASCADE |
+| `product_options` 주문된다 `order_items` | 1 : 0..* | PROTECT |
+| `orders` 담는다 `order_items` | 1 : 1..* | CASCADE |
+| `orders` 결제된다 `payments` | 1 : 0..* | PROTECT |
+
+### 6.0.1 2026-11-17 당시 코드(`backend/`)와 달라진 점
+
+(2026-12-01 변경. 이전에는 제목이 "지금 코드(`backend/`)와 달라지는 점"이었다. 아래 표의 "당시 코드" 열은 지금 코드가 아니다)
+
+| 항목 | 당시 코드 | 이 판 | 근거 |
 | --- | --- | --- | --- |
-| 비밀번호 열 | `password_hash` | `password`(Django `AbstractBaseUser`) | 12.1절 커스텀 사용자 모델, NFR-6 |
-| 인증용 열 | 없음 | `is_active`, `last_login`, `is_superuser`(PermissionsMixin) | 12.1절 |
-| 상품 이미지 | 없음 | `products.image_url`(선택) | SRS 7.1 |
+| 비밀번호 열 | `password_hash` | `password`(Django `AbstractBaseUser`) | [ADR-039](12-ADR/ADR-039-use-custom-user-model-with-email.md) 커스텀 사용자 모델, NFR-6 |
+| 인증용 열 | 없음 | `is_active`, `last_login`, `is_superuser`(PermissionsMixin) | [ADR-039](12-ADR/ADR-039-use-custom-user-model-with-email.md) |
+| 상품 이미지 | 없음 | `products.image_url`(선택) | SRS [ADR-025](../srs/7-ADR/ADR-025-use-product-image-url.md) |
 | 개인정보 동의 시각 | 없음 | `users.privacy_agreed_at` | FR-58 (2026-11-19 추가) |
 | 주문 시각 열 | `ordered_at` | `created_at` | FR-30, FR-44 검증 열이 `created_at` 정렬 |
-| 택배사 | `courier_name` 자유 문자열 | `courier_code`(고정 5개). API는 `courier_name`(한국어 이름)으로 내보낸다 | SRS 7.1, FR-34, FR-35 |
-| 결제 주문 번호 | 없음 | `payments.pg_order_id`(PG에 넘기는 시도별 번호) | 4.6.1절, 12.1절 |
+| 택배사 | `courier_name` 자유 문자열 | `courier_code`(고정 5개). API는 `courier_name`(한국어 이름)으로 내보낸다 | SRS [ADR-024](../srs/7-ADR/ADR-024-fix-courier-list.md), FR-34, FR-35 |
+| 결제 주문 번호 | 없음 | `payments.pg_order_id`(PG에 넘기는 시도별 번호) | 4.6.1절, [ADR-046](12-ADR/ADR-046-number-pg-order-id-per-attempt.md) |
 | 결제 수단 | NOT NULL | NULL 허용(승인 응답에서 채움) | 결제 시작 시점엔 수단을 모름(FR-25) |
 | `payments.order_id` 삭제 규칙 | CASCADE | PROTECT | 주문은 지우지 않고, 결제 기록은 환불 근거라 남긴다(NFR-17과 같은 이유) |
 | 주문번호 길이 | `order_id` 최대 50자 | `VARCHAR(16)`(`ORD-YYYYMMDD-NNN` 고정 길이). 일련번호 세 자리라 하루 999건 상한(4.5.2절) | DR-11 |
 | 주문 항목 분쇄도 | 표시 이름(`get_grind_type_display()`) 저장 | 코드값 저장, 화면이 이름으로 바꾼다. 표시 이름 표(`src/lib/labels.js`)의 기존 값은 바꾸지 않고 더하기만 한다(옛 주문 표시가 바뀌지 않게) | DR-12 |
-| 시각 기본값 | `DATETIME('now','localtime')` | ORM이 넣는 UTC 시각(`USE_TZ=True`). 화면과 주문번호 날짜만 `Asia/Seoul` | 12.1절 시간대 |
-| 부분 유니크 인덱스, CHECK | 문서에만 있음 | 모델 `Meta.constraints`로 둔다 | 12.1절 |
+| 시각 기본값 | `DATETIME('now','localtime')` | ORM이 넣는 UTC 시각(`USE_TZ=True`). 화면과 주문번호 날짜만 `Asia/Seoul` | [ADR-042](12-ADR/ADR-042-use-seoul-timezone.md) 시간대 |
+| 부분 유니크 인덱스, CHECK | 문서에만 있음 | 모델 `Meta.constraints`로 둔다 | [ADR-041](12-ADR/ADR-041-make-django-models-schema-source.md) |
 
 ### 6.0.2 열거형
 
@@ -139,14 +53,14 @@ erDiagram
 | `OrderStatus` | `PENDING`, `PAID`, `PREPARING`, `SHIPPED`, `DELIVERED`, `CANCEL_REQUESTED`, `CANCELLED` | 결제 대기, 결제 완료, 배송 준비, 배송 중, 배송 완료, 취소 요청, 취소 | SRS 2.6절 표, DR-19 |
 | `PaymentStatus` | `READY`, `SUCCESS`, `FAILED`, `CANCELLED` | 결제 대기, 결제 성공, 결제 실패, 결제 취소 | DR-24 |
 | `PaymentMethod` | `CARD`, `EASY_PAY`, `TRANSFER`, `OTHER` | 카드, 간편결제, 계좌이체, 기타 | NFR-18 |
-| `Courier` | `CJ`, `HANJIN`, `LOTTE`, `EPOST`, `LOGEN` | CJ대한통운, 한진택배, 롯데택배, 우체국택배, 로젠택배 | SRS 7.1, 6.10절 |
+| `Courier` | `CJ`, `HANJIN`, `LOTTE`, `EPOST`, `LOGEN` | CJ대한통운, 한진택배, 롯데택배, 우체국택배, 로젠택배 | SRS [ADR-024](../srs/7-ADR/ADR-024-fix-courier-list.md), 6.10절 |
 
-- 값은 영어 대문자 코드로 저장하고, 한국어 표시는 프론트엔드 `src/lib/`의 표에서 바꾼다(NFR-30). 지금 코드처럼 표시 이름(`get_grind_type_display()`)을 저장하지 않는다. 주문 항목 스냅샷도 코드값을 저장한다(DR-12).
-- `WeightSize` 값은 지금 코드의 `'200g'` 문자열 대신 대문자 코드로 바꿨다. 이유는 12.1절.
+- 값은 영어 대문자 코드로 저장하고, 한국어 표시는 프론트엔드 `src/lib/`의 표에서 바꾼다(NFR-30). 2026-11-17 당시 코드처럼 표시 이름(`get_grind_type_display()`)을 저장하지 않는다. 주문 항목 스냅샷도 코드값을 저장한다(DR-12).
+- `WeightSize` 값은 2026-11-17 당시 코드의 `'200g'` 문자열 대신 대문자 코드로 바꿨다. 이유는 [ADR-043](12-ADR/ADR-043-store-weight-options-as-codes.md).
 
 ### 6.1 users (회원)
 
-`users.User`. `AbstractBaseUser` + `PermissionsMixin`, `USERNAME_FIELD = "email"`, `AUTH_USER_MODEL = "users.User"`(12.1절).
+`users.User`. `AbstractBaseUser` + `PermissionsMixin`, `USERNAME_FIELD = "email"`, `AUTH_USER_MODEL = "users.User"`([ADR-039](12-ADR/ADR-039-use-custom-user-model-with-email.md)).
 
 | 열 | 타입 | 키·제약 | 요구사항 |
 | --- | --- | --- | --- |
@@ -192,7 +106,7 @@ erDiagram
 | `base_price` | INTEGER | NOT NULL, `CHECK(base_price >= 0)` | DR-4, DR-13, FR-4 |
 | `tasting_notes` | TEXT | NULL 허용 | FR-6 |
 | `description` | TEXT | NULL 허용 | FR-6 |
-| `image_url` | VARCHAR(500) | NULL 허용. `https://`로 시작하는 URL만(시리얼라이저 검증) | SRS 7.1 |
+| `image_url` | VARCHAR(500) | NULL 허용. `https://`로 시작하는 URL만(시리얼라이저 검증) | SRS [ADR-025](../srs/7-ADR/ADR-025-use-product-image-url.md) |
 | `sales_status` | VARCHAR(10) | NOT NULL, 기본 `ON_SALE`, `CHECK(sales_status IN ('ON_SALE','SOLD_OUT','STOPPED'))` | DR-6 ~ DR-8, FR-37 |
 | `created_at` | DATETIME | NOT NULL | 목록 정렬(최근 등록 순) |
 
@@ -242,7 +156,7 @@ erDiagram
 | `recipient_name` | VARCHAR(100) | NOT NULL, 주문 시점 복사 | DR-18 |
 | `recipient_phone` | VARCHAR(20) | NOT NULL, 주문 시점 복사 | DR-18 |
 | `shipping_address` | VARCHAR(400) | NOT NULL. `(우편번호) 주소 상세 주소`로 이어 붙여 복사 | DR-18 |
-| `courier_code` | VARCHAR(10) | NULL 허용, `CHECK(courier_code IN (5개 코드))` | FR-48, SRS 7.1 |
+| `courier_code` | VARCHAR(10) | NULL 허용, `CHECK(courier_code IN (5개 코드))` | FR-48, SRS [ADR-024](../srs/7-ADR/ADR-024-fix-courier-list.md) |
 | `tracking_number` | VARCHAR(30) | NULL 허용, 인덱스 `idx_orders_tracking` | FR-34, FR-48 |
 | `created_at` | DATETIME | NOT NULL | FR-30, FR-44 정렬 |
 | `shipped_at` | DATETIME | NULL 허용 | FR-48 |
@@ -272,7 +186,7 @@ erDiagram
 | --- | --- | --- | --- |
 | `payment_id` | INTEGER | PK | |
 | `order_id` | VARCHAR(16) | FK → `orders`, ON DELETE PROTECT, 인덱스 `idx_payments_order_id` | DR-24 |
-| `pg_provider` | VARCHAR(10) | NOT NULL, 지금은 `TOSS`만 | SRS 7.1 |
+| `pg_provider` | VARCHAR(10) | NOT NULL, 지금은 `TOSS`만 | SRS [ADR-023](../srs/7-ADR/ADR-023-confirm-toss-payment-on-server-without-webhook.md) |
 | `pg_order_id` | VARCHAR(64) | NOT NULL, UNIQUE. `<order_id>-P<시도 번호>` 형식 | 4.6.1절 |
 | `pg_tid` | VARCHAR(200) | NULL 허용, UNIQUE. 토스페이먼츠 `paymentKey` | NFR-18 |
 | `payment_method` | VARCHAR(10) | NULL 허용. 승인 응답의 결제 수단 | NFR-18 |
@@ -291,7 +205,7 @@ erDiagram
 | --- | --- | --- |
 | `products.sales_status` | `decrease_stock`, `increase_stock`, `set_stock`, `stop_sales`, `resume_sales` | 4.7.6 ~ 4.7.10 |
 | `product_options.stock_quantity` | `decrease_stock`, `increase_stock`, `set_stock` | 4.7.6 ~ 4.7.8 |
-| `orders.order_status` | `create_order`, `cancel_pending_order`, `request_cancel`, `mark_paid`, `prepare`, `ship`, `deliver`, `approve_cancel`, `reject_cancel` | 4.5, 4.6, 4.8 |
+| `orders.order_status` | `create_order`, `cancel_pending_order`, `request_cancel`, `_mark_paid`, `prepare`, `ship`, `deliver`, `approve_cancel`, `reject_cancel` | 4.5, 4.6, 4.8 |
 | `payments.payment_status` | `start_payment`, `confirm_payment`, `fail_payment`, `cancel_success_payment`, `cancel_pending_order` | 4.6, 4.5.8 |
 | `user_addresses.is_default` | `create_address`, `set_default_address`, `delete_address` | 4.2 |
 
@@ -307,5 +221,5 @@ erDiagram
 | `EPOST` | 우체국택배 | `https://service.epost.go.kr/trace.RetrieveDomRigiTraceList.comm?sid1={n}` |
 | `LOGEN` | 로젠택배 | `https://www.ilogen.com/web/personal/trace/{n}` |
 
-- 송장번호는 숫자와 `-`만, 30자 이하로 받는다(FR-48 시리얼라이저). 링크에 넣기 전 `-`를 지운다.
+- 송장번호는 숫자와 `-`만, 숫자 1자 이상, 30자 이하로 받는다(FR-48 시리얼라이저). (2026-12-01 변경. 이전에는 "숫자 1자 이상" 조건이 없었다) 링크에 넣기 전 `-`를 지운다.
 - 링크는 서버가 만들어 주문 상세 응답의 `tracking_url`로 내려준다. 프론트엔드에 주소 규칙을 두지 않는다.

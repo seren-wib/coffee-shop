@@ -1,5 +1,7 @@
 ## 5.2 products 앱
 
+![products 앱의 class diagram](../../../images/class-diagram-products.drawio.svg)
+
 원두, 옵션, 재고, 판매 상태. 4절의 "원두 조회", "관리자 원두·재고" 부품을 구현한다.
 
 ### 5.2.1 모델 `products/models.py`

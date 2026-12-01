@@ -5,7 +5,7 @@
 - ☐ `curl -I http://<도메인>/` → 301 또는 308, `Location`이 `https://`(NFR-4)
 - ☐ `curl https://<도메인>/api/health/` → 200 `{"status": "ok"}`(FR-52)
 - ☐ 없는 경로 `https://<도메인>/api/nope/` → 404 JSON, 본문에 파일 경로·`Traceback` 없음(NFR-12)
-- ☐ `https://<도메인>/admin/` → 화면(SPA `index.html`)이고 Django 관리 화면이 아님. nginx는 `/api/`만 gunicorn으로 넘기고, Django 관리 경로는 `DEBUG=False`라 없다(SDD 12.1)
+- ☐ `https://<도메인>/admin/` → 화면(SPA `index.html`)이고 Django 관리 화면이 아님. nginx는 `/api/`만 gunicorn으로 넘기고, Django 관리 경로는 `DEBUG=False`라 없다(SDD [ADR-040](../sdd/12-ADR/ADR-040-disable-django-admin-in-production.md))
 - ☐ 응답 헤더에 CSP, `X-Content-Type-Options: nosniff`, `Referrer-Policy`(SDD 9.6)
 - ☐ 서버에서 `ss -ltn`: 443과 22만 바깥에 열림. gunicorn은 유닉스 소켓뿐
 - ☐ `sudo -u coffee-shop sqlite3 /srv/coffee-shop/data/db.sqlite3 "PRAGMA journal_mode;"` → `wal`
@@ -17,7 +17,7 @@
 
 ### 4.2 릴리스마다
 
-- ☐ `deploy` 워크플로 실행 성공, 실행 요약에 태그와 커밋(자동 배포, 2026-11-27 추가)
+- ☐ `deploy` 워크플로 실행 성공, 실행 요약에 태그와 커밋(자동 배포, 2026-11-27 추가. 비활성 설계: `deploy.yml`을 켠 뒤에만 확인한다. 지금은 수동 태그 배포라 해당 없음, 2026-12-01 추가)
 - ☐ `deploy.sh`가 "done: <태그> (<커밋>), health 200"으로 끝남
 - ☐ `https://<도메인>/version.txt`와 화면 푸터 버전이 태그 커밋과 같음(NFR-24)
 - ☐ `/api/health/` 200, 원두 목록 화면이 열림
