@@ -2,7 +2,15 @@
 
 ### 5.1 조직
 
-작성 예정. 팀원별 역할을 공개 레포에 어떻게 적을지는 팀장이 정한다.
+![팀장 아래 Frontend와 Backend를 둔 프로젝트 조직도](../../images/org-chart.drawio.svg)
+
+| GitHub ID | 역할 |
+| --- | --- |
+| seren-wib | Full-stack (팀장) |
+| Yang-HA-03 | Frontend |
+| Heisnotanimposter | Backend |
+
+공개 레포라 이름 대신 GitHub ID로 적는다. 출처: 팀장 결정 2026-12-02. (2026-12-02 변경. 이전에는 "작성 예정. 팀원별 역할을 공개 레포에 어떻게 적을지는 팀장이 정한다.")
 
 ### 5.2 위험
 
