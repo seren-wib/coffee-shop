@@ -57,9 +57,6 @@ def next_order_id(today: date) -> str:
   - `{"address_id": 5}`: 저장된 배송지.
   - `{"address": {recipient_name, recipient_phone, zipcode, base_address, detail_address}}`: 새로 입력한 주소. 배송지 목록에 저장하지 않는다.
 - 처리(`create_order`, `transaction.atomic()` 하나):
-
-![`create_order`의 검사, 분기, 오류 응답을 보이는 처리 흐름 그림](../../../images/algorithm-create-order.drawio.svg)
-
   1. 이 회원의 장바구니 항목 전부가 주문 대상이다. 서버는 항목을 조용히 빼지 않는다. 0개면 400 `EMPTY_CART`.
   2. 배송지 복사값을 만든다(6번. 다른 회원의 배송지면 404). 그다음 모든 항목의 원두가 `ON_SALE`인지 잠금을 잡은 뒤 읽은 값으로 확인한다. 하나라도 아니면 롤백하고 409 `NOT_AVAILABLE`과 문제 항목 ID 목록(NFR-16, DR-8). 화면 표시와 관계없이 서버가 다시 본다.
   3. 모든 항목의 재고를 먼저 확인하고, 모자란 항목이 있으면 409 `OUT_OF_STOCK`과 그 ID 목록으로 답한다. 통과하면 항목마다 `decrease_stock(option_id, quantity)`(4.7.6절) 조건부 UPDATE로 줄인다. 한 항목이라도 0행이면 409 `OUT_OF_STOCK`(이때는 `details`가 없다)이고 트랜잭션 전체가 롤백된다. 앞 항목에서 줄인 재고도 돌아간다(NFR-14). (2026-12-01 변경. 이전에는 2번에서 항목마다 판매 상태를 확인하고, 3번에 전 항목 재고 확인 없이 `decrease_stock`만 적었다)

@@ -55,7 +55,13 @@
 | `products/services.py` | `DomainError` |
 | `TossPaymentsClient`, `FakePaymentsClient` | `PaymentsClient`의 메서드(`confirm`, `cancel`, `get`)를 구현 |
 
-### 5.0.2 CRC 카드
+### 5.0.2 객체 다이어그램
+
+주문 하나가 만들어진 시점의 객체 스냅샷이다. class diagram이 클래스 사이의 연관을 보인다면 이 그림은 그 연관으로 실제 객체가 어떻게 이어지는지 보인다. 주문 생성(SDD 4.5.3)이 끝나고 결제를 요청한 직후(`Order`는 `PENDING`, `Payment`는 `READY`)의 값이다. 값은 시연용 가짜 데이터이고 속성은 일부만 적었다.
+
+![주문 생성 직후 User, UserAddress, Order, OrderItem 2건, ProductOption, Product, Payment 객체와 그 사이의 link를 보이는 object diagram](../../../images/object-diagram-order.drawio.svg)
+
+### 5.0.3 CRC 카드
 
 핵심 모델 클래스만 카드로 적는다.
 

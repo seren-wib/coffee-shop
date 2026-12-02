@@ -16,6 +16,8 @@
 
 ### 1.1 계층
 
+![계층별 도구, 대상, DB, 속도를 쌓아 보이는 테스트 계층 그림](../../images/test-layers.drawio.svg)
+
 | 계층 | 도구 | 대상 | DB | 속도 |
 | --- | --- | --- | --- | --- |
 | 단위(백엔드) | Django 테스트 러너(`unittest`), `django.test.TestCase` | `services.py`, `order_number.py`, `couriers.py`, `payments.py`의 함수(2절) | 메모리 SQLite | 테스트 하나 수십 ms(목표, 안 쟀음) |
